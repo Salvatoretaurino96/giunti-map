@@ -274,6 +274,7 @@ export default function CabinetDetail() {
 
           {tab === "foto" ? (
             <>
+              <Button title="Foto GPS con timbro" icon="camera-marker" testID="cabinet-gps-photo-button" onPress={() => router.push({ pathname: "/tools/foto-gps", params: { cabinetId: cab.id } })} />
               <View style={{ flexDirection: "row", gap: spacing.sm }}>
                 <Button title="Scatta" icon="camera-plus" style={{ flex: 1 }} loading={uploading} testID="cabinet-take-photo-button" onPress={() => (Platform.OS === "web" ? pickGallery() : cam.run(takePhoto))} />
                 <Button title="Galleria" icon="image-plus" variant="secondary" style={{ flex: 1 }} disabled={uploading} testID="cabinet-pick-photo-button" onPress={pickGallery} />

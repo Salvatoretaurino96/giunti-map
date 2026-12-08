@@ -11,7 +11,8 @@ import bcrypt
 import jwt
 import requests
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+import math
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -20,6 +21,7 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
 import import_service as imp
+import photo_stamp
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -67,6 +69,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "import_jobs": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "ribattiture": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("pfs_code", ASCENDING)], name="pfs_code")],
     "schemes": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "geocode_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
     "files": [IndexModel([("path", ASCENDING)], name="path", unique=True)],
 }
 
@@ -352,6 +355,97 @@ async def get_cab_or_404(cid: str) -> dict:
     if not d:
         raise HTTPException(404, "Armadio non trovato")
     return d
+
+
+def haversine_m(lat1, lng1, lat2, lng2) -> float:
+    r = 6371000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+async def nearest_points(lat: float, lng: float, type: Optional[str], limit: int) -> list:
+    for d in (0.005, 0.02, 0.08, 0.3, 1.0):
+        flt: dict = {"lat": {"$gte": lat - d, "$lte": lat + d}, "lng": {"$gte": lng - d * 1.4, "$lte": lng + d * 1.4}}
+        if type:
+            flt["type"] = type
+        docs = await db.cabinets.find(flt, {"_id": 0, "id": 1, "code": 1, "type": 1, "ring": 1, "lat": 1, "lng": 1, "address": 1}).limit(3000).to_list(3000)
+        if len(docs) >= limit or d == 1.0:
+            for x in docs:
+                x["distance_m"] = round(haversine_m(lat, lng, x["lat"], x["lng"]))
+            docs.sort(key=lambda x: x["distance_m"])
+            return docs[:limit]
+    return []
+
+
+@api.get("/cabinets/nearest")
+async def cabinets_nearest(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), type: Optional[str] = "PFS",
+                           limit: int = Query(5, ge=1, le=20), user: dict = Depends(current_user)):
+    return await nearest_points(lat, lng, type or None, limit)
+
+
+@api.get("/geocode/reverse")
+async def reverse_geocode(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), user: dict = Depends(current_user)):
+    key = f"{lat:.4f},{lng:.4f}"
+    cached = await db.geocode_cache.find_one({"key": key}, {"_id": 0})
+    if cached:
+        return {"address": cached["address"]}
+
+    def call():
+        r = requests.get("https://nominatim.openstreetmap.org/reverse",
+                         params={"lat": lat, "lon": lng, "format": "jsonv2", "addressdetails": 1, "accept-language": "it"},
+                         headers={"User-Agent": "CogepappGiuntisti/1.0"}, timeout=10)
+        r.raise_for_status()
+        a = r.json().get("address", {})
+        street = " ".join(x for x in [a.get("road") or a.get("pedestrian") or "", a.get("house_number") or ""] if x)
+        city = a.get("city") or a.get("town") or a.get("village") or a.get("municipality") or ""
+        prov = a.get("ISO3166-2-lvl6", "").split("-")[-1] if a.get("ISO3166-2-lvl6") else ""
+        place = " ".join(x for x in [a.get("postcode") or "", city, f"({prov})" if prov else ""] if x)
+        return ", ".join(x for x in [street, place] if x)
+
+    try:
+        address = await run_in_threadpool(call)
+    except Exception as exc:
+        logger.warning("reverse geocode failed: %s", exc)
+        return {"address": ""}
+    if address:
+        await db.geocode_cache.update_one({"key": key}, {"$set": {"key": key, "address": address}}, upsert=True)
+    return {"address": address}
+
+
+@api.post("/photos/gps")
+async def gps_photo(file: UploadFile = File(...), lat: float = Form(...), lng: float = Form(...), address: str = Form(""),
+                    taken_at: str = Form(...), cabinet_id: str = Form(""), user: dict = Depends(current_user)):
+    ctype = file.content_type or "image/jpeg"
+    if ctype not in ALLOWED_IMG:
+        raise HTTPException(400, "Formato immagine non supportato")
+    data = await file.read()
+    if len(data) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Immagine troppo grande (max 15MB)")
+    cab = await db.cabinets.find_one({"id": cabinet_id}, {"_id": 0, "id": 1, "code": 1, "type": 1, "ring": 1}) if cabinet_id else None
+    if cabinet_id and not cab:
+        raise HTTPException(404, "Punto non trovato")
+    first = (f"{cab['type']} {cab['code']}" + (f" - Anello {cab['ring']}" if cab.get("ring") else "")) if cab else "Nessun punto associato"
+    lines = [first, (address or "Indirizzo non disponibile")[:120], f"Lat {lat:.6f}   Lng {lng:.6f}", taken_at[:40], f"Tecnico: {user['name']}"]
+    try:
+        stamped = await run_in_threadpool(photo_stamp.stamp, data, lines)
+    except Exception as exc:
+        logger.error("stamp failed: %s", exc)
+        raise HTTPException(400, "Impossibile elaborare la foto")
+    path = f"{APP_NAME}/uploads/{user['id']}/gps-{uuid.uuid4()}.jpg"
+    try:
+        res = await run_in_threadpool(put_object, path, stamped, "image/jpeg")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("gps upload failed: %s", exc)
+        raise HTTPException(502, "Caricamento foto non riuscito")
+    stored = res.get("path", path)
+    await db.files.insert_one({"path": stored, "owner_id": user["id"], "cabinet_id": cabinet_id or None, "content_type": "image/jpeg",
+                               "original_name": file.filename, "gps": {"lat": lat, "lng": lng, "address": address}, "created_at": now_iso()})
+    if cab:
+        await db.cabinets.update_one({"id": cab["id"]}, {"$push": {"photos": stored}, "$set": {"updated_at": now_iso()}})
+    return {"path": stored, "cabinet_id": cab["id"] if cab else None}
 
 
 MAP_POINT_LIMIT = 400

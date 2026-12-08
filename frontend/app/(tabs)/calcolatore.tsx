@@ -14,9 +14,10 @@ const TOOLS: { n: string; title: string; sub: string; icon: IconName; route: str
   { n: "03", title: "Codici colore", sub: "Tabelle complete e ricerca fibra", icon: "palette", route: "/tools/colori" },
   { n: "04", title: "Ribattitura ottici", sub: "Cartelle PFS condivise con la squadra", icon: "folder-network", route: "/tools/ribattiture" },
   { n: "05", title: "Barcode", sub: "Code 128 per scanner", icon: "barcode", route: "/tools/barcode" },
-  { n: "06", title: "Posizioni per anello", sub: "Coordinate e navigazione per anello", icon: "map-marker-path", route: "/tools/anelli" },
-  { n: "07", title: "Schema di giunzione", sub: "Più cavi N− / N+ · PDF", icon: "transit-connection-variant", route: "/tools/schema" },
-  { n: "08", title: "Budget ottico", sub: "Attenuazione, potenza RX e margine", icon: "calculator-variant", route: "/tools/budget" },
+  { n: "06", title: "Foto GPS", sub: "Timbro con PFS, indirizzo, coordinate e logo", icon: "camera-marker", route: "/tools/foto-gps" },
+  { n: "07", title: "Posizioni per anello", sub: "Coordinate e navigazione per anello", icon: "map-marker-path", route: "/tools/anelli" },
+  { n: "08", title: "Schema di giunzione", sub: "Più cavi N− / N+ · PDF", icon: "transit-connection-variant", route: "/tools/schema" },
+  { n: "09", title: "Budget ottico", sub: "Attenuazione, potenza RX e margine", icon: "calculator-variant", route: "/tools/budget" },
 ];
 
 export default function ToolsHub() {

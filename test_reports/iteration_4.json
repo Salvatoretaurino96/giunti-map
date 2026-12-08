@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 4: Foto GPS feature. Backend: 14/14 new pytest pass (tests/test_foto_gps_api.py). /cabinets/nearest returns PFS points sorted by distance, first is NA_01/05E13 at 2 m (0.17s). /geocode/reverse returns 'Viale Ernest Hemingway, 80147 Napoli (NA)'. /photos/gps works with and without cabinet_id: photo appended to cabinet.photos, file downloadable with ?token=, 400 for text/plain or corrupt image, 401 unauthenticated, 422 for missing fields. Checked the stamped JPEG visually: dark rounded box bottom-left with 5 white lines and white rounded COGEPA logo box on the right, matches the approved look. Frontend (390x844, geolocation mocked, file chooser): Strumenti shows tool-foto-gps (06); intro, take, preview with live stamp, 5 nearest chips + Nessuno, chip selection and address edit update the stamp, save shows foto-gps-done 'Foto timbrata salvata nella scheda del punto', Apri scheda opens the cabinet with the photo in the Foto tab, cabinet-gps-photo-button opens /tools/foto-gps?cabinetId=... with that cabinet preselected (a far cabinet is added to the top of the chips). Bugs: (1) web 'save to gallery' never runs because expo-media-library web permissions are always not granted, so the GALLERIA sheet appears and Continue does nothing (no new tab). (2) The result image is cropped (contentFit cover, 3:4), so the left edge of the stamp text and the logo are cut off. (3) Typical addresses are cut off with '…' in the burned-in stamp (e.g. 'Viale Ernest Hemingway, 80147 …'). Regression: login, map clusters, Strumenti hub OK. Deprecated packages detected: expo-router/unstable-native-tabs (console warning).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/photos/gps", "issue": "Unknown cabinet_id is accepted silently: returns 200 with cabinet_id null and stamps 'Nessun punto associato'. Should return 404 so the client knows the link failed."},
+      {"endpoint": "POST /api/photos/gps (photo_stamp.stamp)", "issue": "Lines are cut to one line with '…'. On portrait photos the text box is about 72% of the width at font 0.042*short, so normal 'Via, CAP, Comune (PR)' addresses lose the comune/province (seen: 'Viale Ernest Hemingway, 80147 Napoli …' at 848px wide). Shrink the font to fit or wrap the address onto 2 lines."},
+      {"endpoint": "GET /api/cabinets/nearest", "issue": "The bounding-box search plus .limit(3000) without sort is approximate. A point just outside the box can be closer than a corner point inside it, and dense boxes are cut arbitrarily. Fine for now; consider a 2dsphere index with $nearSphere."},
+      {"endpoint": "GET /api/files/{path}", "issue": "Any authenticated user can download any file (no owner or cabinet check), and the token is passed in the query string. This was already the case before this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "foto-gps save to gallery (web)", "issue": "gal.run uses MediaLibrary.getPermissionsAsync, which on web always returns granted:false with canAskAgain:true (node_modules/expo-media-library/build/legacy/ExpoMediaLibrary.web.js). The GALLERIA sheet appears after save; Continue just closes it and never opens the image in a new tab. foto-gps-gallery-button does the same. On web, skip gal.run and call saveToGallery directly (ideally window.open synchronously inside the press handler so popup blockers don't block it). Reference: app/tools/foto-gps.tsx:131,164", "testID": "foto-gps-gallery-button", "priority": "MEDIUM"},
+      {"component": "foto-gps result image", "issue": "The stamped result is shown with AuthImage (contentFit='cover' hardcoded) inside aspectRatio 3/4. For an 848x950 photo the left of the stamp text ('essun punto...', 'ale Ernest...') and the logo box are cut off, so the user can't check the stamp. Add a contentFit prop to AuthImage, use 'contain' here, or use the real asset aspect ratio. Reference: src/components/AuthImage.tsx:13, app/tools/foto-gps.tsx:156,227", "testID": "foto-gps-result-image", "priority": "MEDIUM"},
+      {"component": "foto-gps preview", "issue": "The preview frame is a fixed 3:4 cover crop with a fixed 12px stamp font. The real burned-in stamp scales with the image and has a different crop, so the preview only roughly matches the final image (address shown in full in the preview but cut off in the final image).", "testID": "foto-gps-preview", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/tools/foto-gps", "issues": ["A preselected cabinet that is far away (e.g. CEN MILANO CENTRO · 668.7 km) is stamped with no warning. Consider a warning when it is more than ~500 m away.", "The distance for a preselected cabinet uses a flat approximation (111000/84000 m per degree), which is only valid near 41°N. Use haversine or return distance from the backend."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-router/unstable-native-tabs", "issue": "Console warning: `expo-router/unstable-native-tabs` is deprecated, use `expo-router/native-tabs`. Reference: app/(tabs)/_layout.tsx:3"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_foto_gps_api.py", "/app/test_reports/pytest/pytest_foto_gps.xml"],
+  "action_items": [
+    "Web: bypass the MediaLibrary permission flow in foto-gps.tsx (save + 'Salva in galleria') and open/download the stamped file directly.",
+    "Show the stamped result without cropping (contentFit contain or the real aspect ratio) in foto-gps.tsx:156.",
+    "photo_stamp.py: auto-shrink the font or wrap the address so full 'Via, CAP, Comune (PR)' fits on portrait photos.",
+    "POST /api/photos/gps: return 404 for an unknown cabinet_id.",
+    "Migrate expo-router/unstable-native-tabs to expo-router/native-tabs in app/(tabs)/_layout.tsx.",
+    "Update stale regression tests in tests/test_import_tools_api.py: test_small_flow (total_rows 2 != 4) and test_big_validate_and_campania_update (updates 0 vs 12500) fail because their expectations no longer match the current DB/fixture files (DB now holds Fiber Tools points). These tests also COMMIT imports, so make them clean up."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 909 lines (>700); split routers (photos/geocode/cabinets/import).",
+    "foto-gps.tsx:73 native address format: `g.region && g.subregion ? (subregion)` only adds the province when region exists; probably meant `g.subregion ? ...`.",
+    "foto-gps.tsx:131: gal.run is not awaited or caught; if getPermissionsAsync rejects, the promise rejection is unhandled.",
+    "Linking.openURL on web after awaits gets popup-blocked in most browsers."
+  ],
+  "updated_files": ["/app/backend/tests/test_foto_gps_api.py (new)"],
+  "success_rate": {"backend": "100% (14/14 Foto GPS tests); old regression suite 27/29 (2 stale import tests)", "frontend": "~85% (core Foto GPS flows pass; web gallery save and result-image crop are broken)"},
+  "seed_data_creation": "No seed data. Test photos were added to cabinets 5b6bc54d-1304-4a82-ab6e-d677d2f23058 (NA_01/05E12) and dc72d9e3-e268-45f2-9bf3-084e6f6ecd12 (NA_01/05E13) and removed again with a $pull of the exact path; their db.files records were deleted. Both cabinets now have photos: []. Their updated_at was changed by the uploads. Stamped objects are still in object storage (no delete API). One gps file record not created by me (gps-b0fe41e9..., 11:39, cabinet dc72d9e3) was left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Foto GPS web automation: grant_permissions(['geolocation']) + set_geolocation({40.8694,14.3325}), then wrap the foto-gps-take-button click in page.expect_file_chooser() and set_files('/tmp/clean.jpg'). Chips have testIDs foto-gps-near-<code> (e.g. NA_01/05E13) plus foto-gps-near-none. Clean up test photos with a $pull of the exact path on cabinets.photos.",
+  "rca_of_issue": "Web gallery: usePermissionFlow(MediaLibrary.getPermissionsAsync) -> the web shim always returns {granted:false, canAskAgain:true} -> sheet shown -> onContinue -> requestPermissionsAsync is also not granted with canAskAgain -> sheet hidden, pending action never runs. Result crop: AuthImage hardcodes contentFit='cover' and the container is forced to 3:4."
+}

@@ -13,7 +13,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Fotografa armadi e giunzioni sul campo",
         "NSPhotoLibraryUsageDescription": "Allega foto degli armadi dalla galleria",
-        "NSLocationWhenInUseUsageDescription": "Trova gli armadi vicini alla tua posizione"
+        "NSLocationWhenInUseUsageDescription": "Trova gli armadi vicini alla tua posizione",
+        "NSPhotoLibraryAddUsageDescription": "Salva le foto GPS timbrate in galleria"
       }
     },
     "android": {
@@ -63,7 +64,15 @@
           "locationWhenInUsePermission": "Trova gli armadi vicini alla tua posizione"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Salva le foto GPS timbrate in galleria",
+          "savePhotosPermission": "Salva le foto GPS timbrate in galleria",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
