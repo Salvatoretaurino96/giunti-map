@@ -12,7 +12,7 @@ export const TIA598 = [
   { n: 9, name: "Giallo", hex: "#FFEB3B" },
   { n: 10, name: "Viola", hex: "#8E44AD" },
   { n: 11, name: "Rosa", hex: "#FF80AB" },
-  { n: 12, name: "Acqua", hex: "#00BCD4" },
+  { n: 12, name: "Turchese", hex: "#00BCD4" },
 ];
 
 export function colorFor(n: number) {
@@ -53,7 +53,7 @@ const HEX: Record<string, string> = {
 const seq = (names: string[]) => names.map((name) => ({ name, hex: HEX[name] }));
 
 // ---- Italian operator color codes (support tool: always verify with the network operator specs) ----
-export type ColorCodeKey = "fibercop" | "openfiber" | "enel" | "tia";
+export type ColorCodeKey = "fibercop" | "openfiber" | "enel" | "bul" | "tia";
 export const COLOR_CODES: Record<ColorCodeKey, { label: string; colors: { name: string; hex: string }[] }> = {
   fibercop: {
     label: "FiberCop / TIM (ST 908)",
@@ -74,6 +74,7 @@ export const COLOR_CODES: Record<ColorCodeKey, { label: string; colors: { name: 
   },
   openfiber: { label: "Open Fiber (ST 1701)", colors: seq(["Rosso", "Verde", "Giallo", "Marrone", "Blu", "Viola", "Grigio", "Arancio", "Rosa", "Bianco", "Nero", "Turchese"]) },
   enel: { label: "Enel", colors: seq(["Rosso", "Verde", "Giallo", "Marrone", "Blu", "Viola", "Rosa", "Arancio", "Grigio", "Nero", "Turchese", "Bianco"]) },
+  bul: { label: "BUL Infratel", colors: seq(["Rosso", "Verde", "Giallo", "Marrone", "Blu", "Viola", "Bianco", "Rosa", "Nero", "Arancio", "Grigio", "Turchese"]) },
   tia: { label: "TIA-598-C", colors: TIA598.map((c) => ({ name: c.name, hex: c.hex })) },
 };
 export const COLOR_CODE_OPTIONS = (Object.keys(COLOR_CODES) as ColorCodeKey[]).map((k) => ({ key: k, label: COLOR_CODES[k].label }));

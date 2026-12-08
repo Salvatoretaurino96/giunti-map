@@ -8,7 +8,7 @@ import { fonts, useTheme } from "@/src/theme";
 export default function FiberDot({ n, kind = "fiber", size = 22, showNum = true }: { n: number; kind?: "tube" | "fiber"; size?: number; showNum?: boolean }) {
   const { colors } = useTheme();
   const c = colorFor(n);
-  const light = ["Bianco", "Giallo", "Arancio", "Acqua", "Rosa", "Grigio"].includes(c.name);
+  const light = ["Bianco", "Giallo", "Arancio", "Turchese", "Rosa", "Grigio"].includes(c.name);
   return (
     <View
       style={{
