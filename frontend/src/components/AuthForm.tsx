@@ -21,6 +21,9 @@ export default function AuthShell({ title, subtitle, children }: { title: string
           <Text style={s.title}>{title}</Text>
           <Text style={s.sub}>{subtitle}</Text>
           <View style={{ gap: spacing.lg, marginTop: spacing.xl }}>{children}</View>
+          <Text style={s.credit} testID="auth-credit">
+            Creato da Salvatore Taurino
+          </Text>
         </Animated.View>
       </KeyboardAwareScrollView>
     </View>
@@ -36,4 +39,5 @@ const useStyles = makeStyles((c) => ({
   body: { paddingHorizontal: spacing.xl, marginTop: spacing.xl },
   title: { fontFamily: fonts.display, fontSize: 44, color: c.onSurface, letterSpacing: 1, lineHeight: 46 },
   sub: { fontFamily: fonts.regular, fontSize: 15, color: c.onSurfaceTertiary, marginTop: spacing.xs },
+  credit: { fontFamily: fonts.medium, fontSize: 12, color: c.muted, textAlign: "center", marginTop: spacing.xxl, letterSpacing: 0.5 },
 }));

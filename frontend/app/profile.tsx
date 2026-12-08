@@ -45,7 +45,7 @@ export default function Profile() {
             ["Interventi squadra", data?.interventions],
           ].map(([l, v]) => (
             <View key={l as string} style={s.stat}>
-              <Text style={s.statVal}>{v ?? "–"}</Text>
+              <Text style={s.statVal}>{typeof v === "number" ? v.toLocaleString("it-IT") : "–"}</Text>
               <Text style={s.statLbl}>{l}</Text>
             </View>
           ))}
@@ -73,7 +73,12 @@ export default function Profile() {
             router.replace("/login");
           }}
         />
-        <Text style={s.ver}>CogepappGiuntisti · v1.0</Text>
+        <View style={s.info} testID="profile-app-info">
+          <Text style={s.infoTitle}>COGEPAPP GIUNTISTI · v1.0</Text>
+          <Text style={s.ver} testID="profile-credit">
+            Creato da Salvatore Taurino
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -95,5 +100,7 @@ const useStyles = makeStyles((c) => ({
   dot: { width: 14, height: 14, borderRadius: 7 },
   legCode: { width: 72, fontFamily: fonts.bold, fontSize: 13, color: c.onSurface },
   legName: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceSecondary },
-  ver: { fontFamily: fonts.regular, fontSize: 12, color: c.muted, textAlign: "center" },
+  ver: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurfaceTertiary, textAlign: "center" },
+  info: { alignItems: "center", gap: 2, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: c.divider },
+  infoTitle: { fontFamily: fonts.display, fontSize: 18, color: c.brandPrimary, letterSpacing: 1.5 },
 }));
