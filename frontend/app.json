@@ -1,22 +1,32 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "CogepappGiuntisti",
+    "slug": "cogepapp-giuntisti",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
-    "userInterfaceStyle": "automatic",
+    "scheme": "cogepappgiuntisti",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.giuntimap.v8rihz"
+      "bundleIdentifier": "com.emergent.giuntimap.v8rihz",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Fotografa armadi e giunzioni sul campo",
+        "NSPhotoLibraryUsageDescription": "Allega foto degli armadi dalla galleria",
+        "NSLocationWhenInUseUsageDescription": "Trova gli armadi vicini alla tua posizione"
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.emergent.giuntimap.v8rihz"
+      "package": "com.emergent.giuntimap.v8rihz",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -38,7 +48,21 @@
       "expo-image",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-status-bar"
+      "expo-status-bar",
+      "@react-native-vector-icons/material-design-icons",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Fotografa armadi e giunzioni sul campo",
+          "photosPermission": "Allega foto degli armadi dalla galleria"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Trova gli armadi vicini alla tua posizione"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

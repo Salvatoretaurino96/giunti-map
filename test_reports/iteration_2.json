@@ -1,0 +1,30 @@
+{
+  "summary": "Iteration 2 retest (frontend, mobile 375x667). Every requested retest passed. Critical session/reload fix VERIFIED: after login, /mappa was reloaded 3 times and /(tabs)/mappa was opened directly; every time it showed '8 punti in mappa', 8 pins, no map-error and zero 4xx/5xx API responses. Opening /cabinet/{id} directly loads it, also after a reload. /profile stats show 8/8/8/8. After logout, /profile, /cabinet/form, /intervention/new, /cabinet/{id}, /mappa and /registro all redirect to /login. The two-tap splice delete works: the first tap shows a check, the second removes the row and Schemi(2) becomes Schemi(1). The two-tap intervention delete in Registro works: the first tap shows 'Conferma' without navigating, it resets after 3s, the second tap deletes and the count goes from 9 to 8. Calculator units are 'dB'/'dBm' in IBMPlexSans with no uppercase transform; parameter fields are stacked full width; the math is correct (10km@1310 + 5 splices + 2 connectors + splitter = 18.30 dB, RX -15.30 dBm, margin 12.70 dB). Regression passed for login, the map pin preview card, Apri scheda, back, the armadi list, search and detail, and adding an intervention from the cabinet. Backend regression: 18/18 pytest passed. One minor issue: saving /intervention/new when it was opened directly (no history) leaves the user on the form, although the save succeeds.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "intervention/new save", "issue": "save() calls router.back() unconditionally. When the screen is opened directly or after a reload (no history), the intervention is saved (confirmed via API) but the user stays on the filled form and can save it twice. Reference: /app/frontend/app/intervention/new.tsx:50", "testID": "intervention-save-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "cabinet/[id] Schemi", "issues": ["The armed splice delete (check icon) never resets, while the intervention delete resets after 3s. This is inconsistent; consider the same 3s timeout."]},
+      {"screen": "cabinet/[id] Storico", "issues": ["InterventionCard has no onDelete here, so interventions can only be deleted from Registro. Probably intended; noting it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_cogepapp_api.py", "/app/backend/tests/seed_test_delete_data.py", "/app/test_reports/pytest/pytest_results_iter2.xml"],
+  "action_items": [
+    "LOW: in app/intervention/new.tsx save(), replace router.back() with router.canGoBack() ? router.back() : router.replace(cabinetId ? `/cabinet/${cabinetId}` : '/(tabs)/registro').",
+    "OPTIONAL: auto-reset armSplice after 3s in app/cabinet/[id].tsx so it matches InterventionCard."
+  ],
+  "critical_code_review_comments": [
+    "AuthProvider renders children only after the token loads; api.ts compares sentToken === memToken before calling onUnauthorized; the QueryClient does not retry on 4xx. The race is fixed.",
+    "AuthGate in the root _layout redirects every non-login/register segment to /login when there is no user. This works, but it is a side-effect Redirect rendered next to the Stack; Stack.Protected would be a cleaner option later."
+  ],
+  "updated_files": ["/app/backend/tests/seed_test_delete_data.py (new test helper only)"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "97% (all retest items pass; 1 minor navigation issue)"},
+  "seed_data_creation": "Created TEST_DEL_0C3E cabinet with 2 splices and 1 intervention, and added 2 TEST_ interventions via the UI. All were deleted by id afterwards; the counts are back to 8 cabinets and 8 interventions.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Frontend env key EXPO_PUBLIC_BACKEND_URL. To build delete-test data: EXPO_PUBLIC_BACKEND_URL=<url> python backend/tests/seed_test_delete_data.py (prints ids); clean up with 'cleanup <cab_id>'. Intervention delete exists only in the Registro tab (intervention-delete-{id}); splice delete is splice-delete-{id} on the cabinet Schemi tab (cabinet-tab-schemi). Map pins: page.frame_locator('iframe[title=mappa]').locator('.pin')."
+}

@@ -1,0 +1,172 @@
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Cabinet, CABINET_TYPES, CabinetType, TYPE_COLOR } from "@/src/api";
+import AuthImage from "@/src/components/AuthImage";
+import { Button, Chip, Icon, IconButton, Loading, StateView, StatusBadge } from "@/src/components/ui";
+import { usesNativeTabs } from "@/src/navigation";
+import { useCabinets } from "@/src/queries";
+import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
+
+export default function CabinetsScreen() {
+  const s = useStyles();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const [q, setQ] = useState("");
+  const [dq, setDq] = useState("");
+  const [type, setType] = useState<CabinetType | "">("");
+  useEffect(() => {
+    const t = setTimeout(() => setDq(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const { data, isLoading, isError, refetch, isRefetching } = useCabinets({ type: type || undefined, q: dq || undefined });
+
+  const renderItem = ({ item, index }: { item: Cabinet; index: number }) => (
+    <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40)}>
+      <Pressable testID={`cabinet-item-${item.code}`} onPress={() => router.push(`/cabinet/${item.id}`)} style={({ pressed }) => [s.card, pressed && { opacity: 0.85 }]}>
+        <View style={[s.stripe, { backgroundColor: TYPE_COLOR[item.type] }]} />
+        {item.photos[0] ? (
+          <AuthImage path={item.photos[0]} style={s.thumb} />
+        ) : (
+          <View style={[s.thumb, s.thumbEmpty]}>
+            <Icon name="server-network" size={26} color={colors.muted} />
+          </View>
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={s.rowBetween}>
+            <Text style={s.code}>{item.code}</Text>
+            <StatusBadge status={item.status} />
+          </View>
+          <Text style={s.meta}>
+            {item.type} · {item.operator} · {item.fiber_count}F
+          </Text>
+          <Text style={s.addr} numberOfLines={1}>
+            {item.address}, {item.city}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+
+  return (
+    <View style={s.root}>
+      <View style={[s.header, { paddingTop: insets.top + spacing.sm }]}>
+        <View style={s.titleRow}>
+          <Text style={s.title}>ARMADI</Text>
+          <IconButton icon="plus" testID="cabinets-add-button" filled onPress={() => router.push("/cabinet/form")} />
+        </View>
+        <View style={s.search}>
+          <Icon name="magnify" color={colors.muted} />
+          <TextInput
+            testID="cabinets-search-input"
+            value={q}
+            onChangeText={setQ}
+            placeholder="Cerca codice, indirizzo, città"
+            placeholderTextColor={colors.muted}
+            style={s.searchInput}
+            selectionColor={colors.brandPrimary}
+            returnKeyType="search"
+          />
+          {q ? <IconButton icon="close" testID="cabinets-search-clear" onPress={() => setQ("")} /> : null}
+        </View>
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={["", ...CABINET_TYPES] as (CabinetType | "")[]}
+          keyExtractor={(i) => i || "all"}
+          style={s.chipsWrap}
+          contentContainerStyle={s.chips}
+          renderItem={({ item }) => (
+            <Chip
+              label={item || "Tutti"}
+              selected={type === item}
+              dotColor={item ? TYPE_COLOR[item] : undefined}
+              onPress={() => setType(item)}
+              testID={`cabinets-filter-${item ? item.toLowerCase() : "all"}`}
+            />
+          )}
+        />
+      </View>
+      {isLoading ? (
+        <Loading />
+      ) : isError ? (
+        <StateView icon="alert-circle" title="Impossibile caricare gli armadi" testID="cabinets-error" action={<Button title="Riprova" onPress={() => refetch()} variant="secondary" testID="cabinets-retry-button" />} />
+      ) : (
+        <FlatList
+          testID="cabinets-list"
+          data={data}
+          keyExtractor={(i) => i.id}
+          renderItem={renderItem}
+          contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: bottomChrome + spacing.xl }}
+          keyboardDismissMode="on-drag"
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.brandPrimary} />}
+          ListEmptyComponent={
+            <StateView
+              icon="server-off"
+              title="Nessun armadio trovato"
+              subtitle="Prova un'altra ricerca o aggiungi tu il primo punto."
+              testID="cabinets-empty"
+              action={
+                <Button
+                  title="Azzera filtri"
+                  variant="secondary"
+                  testID="cabinets-clear-filters-button"
+                  onPress={() => {
+                    setQ("");
+                    setType("");
+                  }}
+                />
+              }
+            />
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  header: { backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.divider },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg },
+  title: { fontFamily: fonts.display, fontSize: 36, color: c.onSurface, letterSpacing: 1.5 },
+  search: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: c.surfaceTertiary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    paddingLeft: spacing.md,
+    minHeight: 48,
+    gap: spacing.sm,
+  },
+  searchInput: { flex: 1, color: c.onSurface, fontFamily: fonts.regular, fontSize: 15, paddingVertical: spacing.sm },
+  chipsWrap: { flexGrow: 0, height: 56 },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, alignItems: "center" },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: c.surfaceSecondary,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: spacing.md,
+    paddingLeft: spacing.lg,
+    overflow: "hidden",
+  },
+  stripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
+  thumb: { width: 64, height: 64, borderRadius: radius.md },
+  thumbEmpty: { backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  code: { fontFamily: fonts.display, fontSize: 24, color: c.onSurface, letterSpacing: 1, flexShrink: 1 },
+  meta: { fontFamily: fonts.medium, fontSize: 12, color: c.brandPrimary },
+  addr: { fontFamily: fonts.regular, fontSize: 13, color: c.onSurfaceTertiary },
+}));

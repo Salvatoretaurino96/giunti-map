@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 1 tested the backend and the frontend (Expo web, 390x844). Backend: 18 of 18 pytest tests pass. They cover auth (login, register, me, 401 and 409 errors), cabinets CRUD with type and q filters plus the 403 creator-only delete, splices add/delete with validation, photo upload to object storage and fetch through /api/files?token, interventions CRUD with cabinet_id and mine filters plus the 403 owner-only delete, and stats. Frontend: every requested flow works while navigating inside the app. That includes login (with the error message), the Leaflet map in an iframe (8 pins, PFP filter gives 1, tapping a pin shows the preview card and 'Apri scheda' opens the detail), the Armadi list with search ('roma' gives 3) and the ROE filter (2), the detail tabs Info/Schemi/Foto/Storico, cabinet create, edit and delete, splice 'Salva e prossima fibra' auto-incrementing F1 to F2, splice delete, gallery photo upload rendering in the Foto tab, Registro all/mine, adding and deleting an intervention, the calculator (totals, RX and margin all matched hand calculations for 1310/1550 nm, splitter 1:64, 30 km MARGINE BASSO, 50 km FUORI BUDGET, invalid input, comma decimals), the 'Salva nel registro' prefill (loss, wavelength, collaudo), register with duplicate-email and short-password errors, the profile screen and logout. CRITICAL BUG: the session breaks on page reload or cold start. After a reload the app shows 'Caricamento...' forever because every API call returns 401. A second reload sends the user back to the login screen. Deep links such as /cabinet/{id} show 'Armadio non trovato', and profile stats show '–'. No deprecated Expo packages and no SafeAreaView issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/cabinets/{id}", "issue": "Photo records in db.files and the stored objects are not cleaned up when a cabinet is deleted."},
+      {"endpoint": "POST /api/interventions", "issue": "The 'date' field is a free string with no ISO validation, but the list is sorted by it as a string."},
+      {"endpoint": "server.py startup", "issue": "Uses the deprecated @app.on_event; `import re` sits inside the handler."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Auth bootstrap / session restore", "issue": "CRITICAL. The session breaks after a reload or cold start. (tabs)/_layout.tsx:13 renders the tabs while auth is still loading, so the map fires GET /cabinets with no token. While that request is in flight, loadToken() sets memToken. The 401 response then hits api.ts:49 (`res.status===401 && memToken`), which calls onUnauthorized, which calls logout() and clears the token. Meanwhile /auth/me succeeds and setUser keeps a ghost user. Result: all calls return 401, the map is stuck on 'Caricamento...', Registro and Profile stats fail, and the next reload goes to /login. Backend logs confirm: GET /api/cabinets 401, then /auth/me 200, then /interventions 401 and /stats 401.", "testID": "map-cabinet-count", "priority": "CRITICAL"},
+      {"component": "Protected stack routes", "issue": "/cabinet/[id], /cabinet/form, /cabinet/splice, /intervention/new and /profile have no auth guard. After logout, opening /profile shows an empty profile instead of redirecting to login. A deep link while auth is loading shows 'Armadio non trovato' (the query fired without a token and is never refetched).", "testID": "cabinet-error", "priority": "HIGH"},
+      {"component": "Splice / intervention delete", "issue": "One tap on X or the trash icon deletes immediately, with no confirmation or undo. Accidental data loss is likely when used with gloves in the field.", "testID": "splice-delete-*, intervention-delete-*", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Reload / deep link / app cold start", "issue": "See the auth bootstrap race above. React Query uses the default retry of 3, so each 401 is retried 3 more times.", "affected_testIDs": ["map-cabinet-count", "cabinet-error", "registry-error", "profile-name"]}
+    ],
+    "design_issues": [
+      {"screen": "Global", "issues": ["Chips (map-filter-*, cabinets-filter-*, cabinet-tab-*, registry-scope-*) are 36px tall, below the 44px minimum", "intervention-delete is 36x36 and splice-delete is 36x44 (hitSlop helps on native only)", "The BebasNeue display font renders units as 'DB'/'DBM' (calculator, splice loss); in fibre optics the unit should read dB/dBm"]},
+      {"screen": "Mappa", "issues": ["No marker clustering: at the default Italy zoom the 5 Milan points overlap into a single 'ARM' pin"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_cogepapp_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "CRITICAL: fix the auth bootstrap race. (1) In app/(tabs)/_layout.tsx add `if (loading) return <Loading/>` before rendering the tabs, or gate the whole root Stack until auth loading is false. (2) In src/api.ts capture `const sent = memToken` before fetch and only call onUnauthorized when `sent && sent === memToken`, so a tokenless request racing with token load does not log the user out. (3) In AuthProvider, do not setUser after a logout has happened.",
+    "Guard the non-tab screens (cabinet/*, intervention/new, profile) with Stack.Protected or a redirect to /login when !user, and render a loader while auth is loading.",
+    "QueryClient: set retry so 401/403/404 are not retried (e.g. retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2).",
+    "Add a confirmation (or an undo toast) before deleting a splice or an intervention.",
+    "Raise the chip height and the delete icon buttons to at least 44px.",
+    "Use a non-uppercase font for the dB/dBm unit labels.",
+    "Backend: clean up db.files and storage objects on cabinet delete; validate the intervention date as ISO."
+  ],
+  "critical_code_review_comments": [
+    "src/api.ts:49 checks memToken at response time instead of at request time, which causes a false logout.",
+    "app/(tabs)/_layout.tsx:13 only redirects when !loading && !user; while loading it renders the screens and fires authenticated queries.",
+    "app/profile.tsx: stats query has no error state (shows '–' on failure).",
+    "server.py: there is no endpoint to delete a user account, so TEST users cannot be cleaned up."
+  ],
+  "updated_files": ["/app/backend/tests/test_cogepapp_api.py (new)"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "~85%: all in-app flows pass; reload, deep-link and session restore fail"},
+  "seed_data_creation": "No seed data created. TEST cabinets and interventions were deleted by id. TEST users remain (no delete endpoint): test_<hex>@example.com (pytest) and test_ui_76d18f@example.com (UI). Note: seeded cabinet PFP-MI-0142 already had 1 photo (a red placeholder image) before my run, probably from E1's curl verification. Consider removing it.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The frontend env key is EXPO_PUBLIC_BACKEND_URL (the test reads it, falling back to EXPO_BACKEND_URL). Run: EXPO_PUBLIC_BACKEND_URL=<url> pytest /app/backend/tests/test_cogepapp_api.py. Map pins are inside iframe[title=mappa] with class .pin; use page.frame_locator. Tab testIDs: tab-mappa/armadi/registro/calcolatore. The photo gallery pick works on web via expect_file_chooser. Retest: login, reload /mappa twice and confirm the count stays '8 punti in mappa'; deep-link /cabinet/{id}; open /profile after logout.",
+  "rca_of_issue": "Repro: log in, reload /mappa, the map is stuck on 'Caricamento...'; reload again and you land on /login. Root cause: tabs render during auth loading, a query is sent without a token, the token loads, the 401 arrives and onUnauthorized fires because memToken is now set, logout clears the token, and a ghost user remains. Mitigation: see action_items 1-2."
+}
