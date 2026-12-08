@@ -60,6 +60,9 @@ export default function Profile() {
             </View>
           ))}
         </View>
+        {user?.is_admin ? (
+          <Button title="Import massivo CSV / Excel" icon="file-upload" variant="secondary" testID="profile-import-button" onPress={() => router.push("/import")} />
+        ) : null}
         <Button
           title="Esci"
           icon="logout"

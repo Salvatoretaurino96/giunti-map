@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 3: bulk import (admin), map clustering, paging, rings, ribattiture, schemes and the 8 Strumenti tools. Backend: 11/11 pytest pass. The 50,003-row CSV parses with ';' separator and decimal commas, and all columns are auto-detected. Validation finds exactly 3 errors (rows 50002-50004), 4 region groups, 37,500 new and 12,500 updates. Importing Campania again gave 12,500 updated and 0 inserted, so codes stay unique. Admin-only access works (non-admin gets 403, is_admin is correct). Frontend: every flow in the request works at the 375x667 mobile viewport, including import upload->mapping->summary->commit->done with the real file picker. Defects found: cartolina position cells don't respond to clicks on web (onTouchEnd), backend commit with groups:[] imports every row, rings with the same name are merged across regions, and the ring list stops at 300 points with no notice. No deprecated Expo packages detected (no expo-av / expo-barcode-scanner / expo-background-fetch). No SafeAreaView issues detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/import/{job}/commit", "issue": "body.groups=[] (empty list) is treated as 'all groups' because of `body.groups or None` (server.py:731). An API client sending an empty selection would import the whole file. The frontend disables the button at 0 rows, but the backend should reject an empty list with 400 or treat it as 'import nothing'. Verified by reading the code, not by running it (running it would have written 37.5k rows)."},
+      {"endpoint": "GET /api/rings", "issue": "Groups by ring name only (server.py:516-519). Rings with the same name in different regions or cities (e.g. 'Anello 05' in Napoli and in Milano) merge into one ring, with region/city taken from $first and an averaged lat/lng. Group by ring+region (or ring+city), and filter /cabinets?ring= by region too."},
+      {"endpoint": "POST /api/import/{job}/commit", "issue": "If the backend restarts during an import, the job stays status='running' forever, and every later validate/commit returns 409. The status check and the update are separate steps, so two parallel commits can both start (not atomic). Use find_one_and_update with status != running."},
+      {"endpoint": "import_service.normalize_row", "issue": "When there is no address column, address falls back to the city (import_service.py:214), so the Armadi list shows 'Comune0, Comune0' (address, city)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "tools/cartoline (mode 'Da cartolina')", "issue": "Position cells are Views with onTouchEnd (cartoline.tsx:65). Mouse clicks on web don't trigger them: clicking pos 3 left the result at pos 1. They also have no accessibility role. Use Pressable onPress.", "testID": "cartoline-pos-{n}", "priority": "MEDIUM"},
+      {"component": "tools/anelli RingPoints", "issue": "Uses useCabinets({ring, limit:300}) (anelli.tsx:39). 'Anello 00' has 625 points but only 300 are listed, with no 'load more' or truncation notice.", "testID": "ring-Anello 00", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mappa", "issues": ["Grid clustering puts bubbles on top of each other at Italy zoom (Campania 6723 and 5779 overlap and are hard to tap).", "At zoom ~10, up to 1500 individual DOM pins render (517 in Campania), so the view is a dense mass of overlapping pins. Consider a lower MAP_POINT_LIMIT (~300) or client-side clustering."]},
+      {"screen": "tools/schema", "issues": ["Fiber cells in the fiber map are 26px with hitSlop 2 (about 30px), below the 44px touch target."]},
+      {"screen": "Strumenti hub", "issues": ["Tool 03 is labelled 'Calculator' in English while the rest of the UI is Italian."]},
+      {"screen": "tools/cartoline", "issues": ["Needs a domain check: mode 'fibra' with fiber 13 gives cartolina 2 pos 5 = BLU (cartolina-position color), while the Colori tool gives fiber 13 = ROSSO in tube 2. If this is intentional, a hint explaining it would help."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_import_tools_api.py", "/app/test_reports/pytest/pytest_iter3.xml"],
+  "action_items": [
+    "Fix cartoline position selection: replace View onTouchEnd with Pressable onPress (cartoline.tsx:65).",
+    "Backend commit: reject or ignore groups=[] instead of importing everything (server.py:731).",
+    "Rings: group by ring+region (or city) so rings with the same name in different areas aren't merged. Paginate or show the count in the ring point list (currently capped at 300).",
+    "Make the import job 'running' state robust: atomic status transition, and recover stale running jobs after a restart.",
+    "Don't fall back address to city on import (or don't print the city twice in the Armadi card).",
+    "Map: reduce overlapping cluster bubbles and pin clutter (lower the point limit or cluster client-side). Enlarge schema fiber touch targets to 44px."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 807 lines (>700): split into routers (cabinets, import, tools).",
+    "Import validate's new/updates counts cover the whole file, not the selected groups, so the summary tiles don't change when groups are deselected (only the button count changes).",
+    "Import rows are kept for 2 days via TTL. Each upload of the 50k file adds 50k docs to import_rows and they aren't removed after commit. Acceptable, but consider deleting them when the job is done."
+  ],
+  "updated_files": ["/app/backend/tests/test_import_tools_api.py", "/app/tests/import_sample_50k.csv (copied from /tmp/big.csv; it was missing)", "/app/tests/import_small.csv (created; it was missing)"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "~93% (all requested flows pass except cartolina position click on web)"},
+  "seed_data_creation": "Cabinets T-IMP-0001..0003 (rings 'T-Anello 99'/'T-Anello 98') created via small import, still present: main agent should delete them. Re-imported Campania (12,500 updated, no inserts). TEST users registered: test_<hex>@example.com and test_ui_<n>@example.com. Ribattiture T-PFS-001/T-PFS-UI1 and the T-Schema test schemes were deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_PUBLIC_BACKEND_URL=<url> pytest backend/tests/test_import_tools_api.py (about 7s, re-imports only Campania plus the small T-IMP file). Web file picker: use page.expect_file_chooser() on import-pick-file-button, then set_files. Map iframe: frame_locator('iframe[title=mappa]'); clusters use class '.cl', pins '.pin'; window.flyTo(lat,lng,z) is available in the iframe. Steppers: fill the testID input, then press Tab. ChipRow testIDs are `${prefix}-${key}`, e.g. cartoline-mode-cartolina, colori-size-12.",
+  "rca_of_issue": "Cartolina position not selectable on web: View.onTouchEnd only fires for touch events, and the web preview's mouse clicks don't produce them."
+}

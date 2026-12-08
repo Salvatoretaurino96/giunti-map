@@ -60,7 +60,7 @@ export function fileUrl(path: string) {
   return `${API_URL}/files/${path}`;
 }
 
-export type User = { id: string; name: string; email: string; company: string };
+export type User = { id: string; name: string; email: string; company: string; is_admin: boolean };
 export type CabinetType = "ROE" | "PFP" | "PFS" | "MUFFOLA" | "PTE" | "ARMADIO";
 export type Operator = "Open Fiber" | "FiberCop";
 export type CabStatus = "attivo" | "in_lavorazione" | "guasto" | "pianificato";
@@ -82,6 +82,8 @@ export type CabinetInput = {
   status: CabStatus;
   address: string;
   city: string;
+  region: string;
+  ring: string;
   lat: number;
   lng: number;
   fiber_count: number;

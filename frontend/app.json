@@ -62,7 +62,8 @@
         {
           "locationWhenInUsePermission": "Trova gli armadi vicini alla tua posizione"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import { api, InterventionKind, KINDS, TYPE_COLOR } from "@/src/api";
 import ScreenHeader from "@/src/components/ScreenHeader";
 import { useToast } from "@/src/components/toast";
 import { Button, ChipRow, Field, Icon, tap } from "@/src/components/ui";
-import { useCabinets } from "@/src/queries";
+import { useCabinet, useCabinets } from "@/src/queries";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function NewIntervention() {
@@ -19,9 +19,15 @@ export default function NewIntervention() {
   const { colors } = useTheme();
   const toast = useToast();
   const qc = useQueryClient();
-  const { data: cabinets } = useCabinets();
   const [cabId, setCabId] = useState(params.cabinetId ?? "");
   const [search, setSearch] = useState("");
+  const [dq, setDq] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDq(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const { data: cabinets } = useCabinets({ q: dq || undefined, limit: 8 });
+  const { data: selectedCab } = useCabinet(cabId || null);
   const [kind, setKind] = useState<InterventionKind>(params.kind ?? "giunzione");
   const [desc, setDesc] = useState("");
   const [fibers, setFibers] = useState("");
@@ -29,11 +35,8 @@ export default function NewIntervention() {
   const [wl, setWl] = useState(params.wl ?? "1310");
   const [busy, setBusy] = useState(false);
 
-  const selected = cabinets?.find((c) => c.id === cabId);
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (cabinets ?? []).filter((c) => !q || c.code.toLowerCase().includes(q) || c.address.toLowerCase().includes(q)).slice(0, 6);
-  }, [cabinets, search]);
+  const selected = cabId ? selectedCab : undefined;
+  const filtered = cabinets ?? [];
 
   const save = async () => {
     if (!cabId) return toast("Seleziona l'armadio", "error");

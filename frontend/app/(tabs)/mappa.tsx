@@ -7,13 +7,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CABINET_TYPES, CabinetType, TYPE_COLOR, TYPE_LABEL } from "@/src/api";
 import FiberMap from "@/src/components/FiberMap";
-import { FiberMapHandle, MapMarker } from "@/src/components/map-html";
+import { FiberMapHandle, MapBounds, MapMarker } from "@/src/components/map-html";
 import PermissionSheet from "@/src/components/PermissionSheet";
 import { useToast } from "@/src/components/toast";
 import { Button, Chip, Icon, IconButton, StatusBadge, tap } from "@/src/components/ui";
 import { usePermissionFlow } from "@/src/hooks/usePermissionFlow";
 import { usesNativeTabs } from "@/src/navigation";
-import { useCabinets } from "@/src/queries";
+import { useCabinet, useMapData } from "@/src/queries";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function MapScreen() {
@@ -26,13 +26,20 @@ export default function MapScreen() {
   const [selId, setSelId] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const mapRef = useRef<FiberMapHandle>(null);
-  const { data, isLoading, isError, refetch } = useCabinets(type ? { type } : {});
+  const [bounds, setBounds] = useState<MapBounds | null>(null);
+  const boundsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onBounds = useCallback((b: MapBounds) => {
+    if (boundsTimer.current) clearTimeout(boundsTimer.current);
+    boundsTimer.current = setTimeout(() => setBounds(b), 250);
+  }, []);
+  const { data: mapData, isLoading, isError, refetch } = useMapData(bounds, type || undefined);
+  const { data: selected } = useCabinet(selId);
 
   const markers: MapMarker[] = useMemo(
-    () => (data ?? []).map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, color: TYPE_COLOR[c.type], short: c.type.slice(0, 3) })),
-    [data],
+    () => (mapData?.points ?? []).map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, color: TYPE_COLOR[c.type], short: c.type.slice(0, 3) })),
+    [mapData],
   );
-  const selected = data?.find((c) => c.id === selId) ?? null;
+  const clusters = useMemo(() => mapData?.clusters ?? [], [mapData]);
 
   const perm = usePermissionFlow(Location.getForegroundPermissionsAsync, Location.requestForegroundPermissionsAsync);
 
@@ -50,14 +57,14 @@ export default function MapScreen() {
 
   return (
     <View style={s.root}>
-      <FiberMap ref={mapRef} markers={markers} onSelect={setSelId} />
+      <FiberMap ref={mapRef} markers={markers} clusters={clusters} onSelect={setSelId} onBounds={onBounds} />
 
       <View style={[s.top, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">
         <View style={s.topBar}>
           <View style={{ flex: 1 }}>
             <Text style={s.brand}>COGEPAPP GIUNTISTI</Text>
             <Text style={s.count} testID="map-cabinet-count">
-              {isLoading ? "Caricamento..." : `${data?.length ?? 0} punti in mappa`}
+              {isLoading || !mapData ? "Caricamento..." : `${mapData.total.toLocaleString("it-IT")} punti in quest\u2019area${mapData.clusters.length ? " · ingrandisci per i dettagli" : ""}`}
             </Text>
           </View>
           <IconButton icon="account-circle" testID="map-profile-button" onPress={() => router.push("/profile")} filled />
@@ -78,7 +85,7 @@ export default function MapScreen() {
       ) : null}
 
       <View style={[s.bottom, { bottom: bottomChrome + spacing.lg }]} pointerEvents="box-none">
-        {selected ? (
+        {selected && selId ? (
           <Animated.View entering={FadeInDown.duration(250)} exiting={FadeOutDown.duration(200)} style={s.card} testID="map-preview-card">
             <View style={s.cardHead}>
               <View style={[s.typeDot, { backgroundColor: TYPE_COLOR[selected.type] }]} />

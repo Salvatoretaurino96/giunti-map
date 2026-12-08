@@ -7,7 +7,7 @@ import { FiberMapHandle, FiberMapProps, MAP_HTML, MapCommand } from "./map-html"
 function script(c: MapCommand) {
   switch (c.cmd) {
     case "markers":
-      return `window.setMarkers(${JSON.stringify(c.data)});true;`;
+      return `window.setMarkers(${JSON.stringify(c.data)},${JSON.stringify(c.clusters)});true;`;
     case "select":
       return `window.setSelected(${JSON.stringify(c.id)});true;`;
     case "fly":
@@ -17,7 +17,7 @@ function script(c: MapCommand) {
   }
 }
 
-const FiberMap = forwardRef<FiberMapHandle, FiberMapProps>(function FiberMap({ markers, onSelect }, ref) {
+const FiberMap = forwardRef<FiberMapHandle, FiberMapProps>(function FiberMap({ markers, clusters, onSelect, onBounds }, ref) {
   const wv = useRef<WebView>(null);
   const ready = useRef(false);
   const send = useCallback((c: MapCommand) => {
@@ -25,8 +25,8 @@ const FiberMap = forwardRef<FiberMapHandle, FiberMapProps>(function FiberMap({ m
   }, []);
   useImperativeHandle(ref, () => ({ send }), [send]);
   useEffect(() => {
-    send({ cmd: "markers", data: markers });
-  }, [markers, send]);
+    send({ cmd: "markers", data: markers, clusters });
+  }, [markers, clusters, send]);
   return (
     <WebView
       ref={wv}
@@ -41,8 +41,9 @@ const FiberMap = forwardRef<FiberMapHandle, FiberMapProps>(function FiberMap({ m
           const m = JSON.parse(e.nativeEvent.data);
           if (m.type === "ready") {
             ready.current = true;
-            send({ cmd: "markers", data: markers });
-          } else if (m.type === "select") onSelect(m.id);
+            send({ cmd: "markers", data: markers, clusters });
+          } else if (m.type === "bounds") onBounds(m);
+          else if (m.type === "select") onSelect(m.id);
           else if (m.type === "deselect") onSelect(null);
         } catch {}
       }}

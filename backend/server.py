@@ -19,6 +19,8 @@ from pydantic import BaseModel, EmailStr, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
+import import_service as imp
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
@@ -31,6 +33,7 @@ JWT_ALG = "HS256"
 JWT_EXPIRE_DAYS = 30
 EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
 APP_NAME = os.environ.get("APP_NAME", "cogepapp-giuntisti")
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
 STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 storage_key: Optional[str] = None
@@ -45,7 +48,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "cabinets": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("code", ASCENDING)], name="code"),
+        IndexModel([("code", ASCENDING)], name="code_unique", unique=True),
+        IndexModel([("lat", ASCENDING), ("lng", ASCENDING)], name="latlng"),
+        IndexModel([("region", ASCENDING)], name="region"),
+        IndexModel([("ring", ASCENDING)], name="ring"),
         IndexModel([("type", ASCENDING)], name="type"),
         IndexModel([("created_at", DESCENDING)], name="created_desc"),
     ],
@@ -54,6 +60,13 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("cabinet_id", ASCENDING)], name="cabinet_id"),
         IndexModel([("date", DESCENDING)], name="date_desc"),
     ],
+    "import_rows": [
+        IndexModel([("job_id", ASCENDING), ("i", ASCENDING)], name="job_i"),
+        IndexModel([("created_at", ASCENDING)], name="ttl", expireAfterSeconds=2 * 86400),
+    ],
+    "import_jobs": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "ribattiture": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("pfs_code", ASCENDING)], name="pfs_code")],
+    "schemes": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "files": [IndexModel([("path", ASCENDING)], name="path", unique=True)],
 }
 
@@ -124,6 +137,7 @@ class PublicUser(BaseModel):
     name: str
     email: str
     company: str = ""
+    is_admin: bool = False
 
 
 class TokenOut(BaseModel):
@@ -149,7 +163,11 @@ def make_token(user_id: str) -> str:
 
 
 def to_public(u: dict) -> PublicUser:
-    return PublicUser(id=u["id"], name=u.get("name", ""), email=u["email"], company=u.get("company", ""))
+    return PublicUser(id=u["id"], name=u.get("name", ""), email=u["email"], company=u.get("company", ""), is_admin=is_admin(u))
+
+
+def is_admin(u: dict) -> bool:
+    return u.get("role") == "admin" or u.get("email", "").lower() in ADMIN_EMAILS
 
 
 async def user_from_token(token: str) -> dict:
@@ -169,6 +187,12 @@ async def current_user(cred: Optional[HTTPAuthorizationCredentials] = Depends(be
     if cred is None or cred.scheme.lower() != "bearer":
         raise HTTPException(401, "Autenticazione richiesta")
     return await user_from_token(cred.credentials)
+
+
+async def admin_user(user: dict = Depends(current_user)) -> dict:
+    if not is_admin(user):
+        raise HTTPException(403, "Solo gli amministratori possono importare")
+    return user
 
 
 # ---------------- Models ----------------
@@ -203,6 +227,8 @@ class CabinetIn(BaseModel):
     status: Status = "attivo"
     address: str = Field(min_length=1, max_length=200)
     city: str = Field(default="", max_length=80)
+    region: str = Field(default="", max_length=80)
+    ring: str = Field(default="", max_length=60)
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     fiber_count: int = Field(default=0, ge=0, le=1728)
@@ -299,8 +325,14 @@ async def stats(user: dict = Depends(current_user)):
 # Cabinets
 @api.get("/cabinets", response_model=List[Cabinet])
 async def list_cabinets(type: Optional[str] = None, operator: Optional[str] = None, q: Optional[str] = None,
+                        region: Optional[str] = None, ring: Optional[str] = None,
+                        limit: int = Query(50, ge=1, le=500), skip: int = Query(0, ge=0),
                         user: dict = Depends(current_user)):
     flt: dict = {}
+    if region:
+        flt["region"] = region
+    if ring:
+        flt["ring"] = ring
     if type:
         flt["type"] = type
     if operator:
@@ -308,8 +340,8 @@ async def list_cabinets(type: Optional[str] = None, operator: Optional[str] = No
     if q:
         import re
         rx = {"$regex": re.escape(q), "$options": "i"}
-        flt["$or"] = [{"code": rx}, {"address": rx}, {"city": rx}]
-    docs = await db.cabinets.find(flt, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        flt["$or"] = [{"code": rx}, {"address": rx}, {"city": rx}, {"ring": rx}]
+    docs = await db.cabinets.find(flt, {"_id": 0}).sort([("created_at", -1), ("code", 1)]).skip(skip).limit(limit).to_list(limit)
     return [Cabinet(**d) for d in docs]
 
 
@@ -320,6 +352,32 @@ async def get_cab_or_404(cid: str) -> dict:
     return d
 
 
+MAP_POINT_LIMIT = 400
+
+
+@api.get("/cabinets/map")
+async def cabinets_map(min_lat: float, max_lat: float, min_lng: float, max_lng: float, type: Optional[str] = None,
+                       ring: Optional[str] = None, user: dict = Depends(current_user)):
+    flt: dict = {"lat": {"$gte": min_lat, "$lte": max_lat}, "lng": {"$gte": min_lng, "$lte": max_lng}}
+    if type:
+        flt["type"] = type
+    if ring:
+        flt["ring"] = ring
+    total = await db.cabinets.count_documents(flt)
+    if total <= MAP_POINT_LIMIT:
+        pts = await db.cabinets.find(flt, {"_id": 0, "id": 1, "lat": 1, "lng": 1, "type": 1, "code": 1}).to_list(MAP_POINT_LIMIT)
+        return {"total": total, "points": pts, "clusters": []}
+    cell = max(max_lat - min_lat, max_lng - min_lng) / 8
+    pipeline = [
+        {"$match": flt},
+        {"$group": {"_id": {"a": {"$floor": {"$divide": ["$lat", cell]}}, "b": {"$floor": {"$divide": ["$lng", cell]}}},
+                    "lat": {"$avg": "$lat"}, "lng": {"$avg": "$lng"}, "count": {"$sum": 1}}},
+        {"$project": {"_id": 0, "lat": 1, "lng": 1, "count": 1}},
+    ]
+    clusters = await db.cabinets.aggregate(pipeline).to_list(5000)
+    return {"total": total, "points": [], "clusters": clusters}
+
+
 @api.get("/cabinets/{cid}", response_model=Cabinet)
 async def get_cabinet(cid: str, user: dict = Depends(current_user)):
     return Cabinet(**await get_cab_or_404(cid))
@@ -327,6 +385,9 @@ async def get_cabinet(cid: str, user: dict = Depends(current_user)):
 
 @api.post("/cabinets", response_model=Cabinet, status_code=201)
 async def create_cabinet(body: CabinetIn, user: dict = Depends(current_user)):
+    if await db.cabinets.find_one({"code": body.code.strip().upper()}):
+        raise HTTPException(409, "Esiste già un punto con questo codice")
+    body.code = body.code.strip().upper()
     t = now_iso()
     cab = Cabinet(**body.model_dump(), id=str(uuid.uuid4()), created_by=user["id"], created_by_name=user["name"],
                   created_at=t, updated_at=t)
@@ -445,6 +506,246 @@ async def delete_intervention(iid: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ---------------- Rings (anelli) ----------------
+@api.get("/rings")
+async def list_rings(q: Optional[str] = None, user: dict = Depends(current_user)):
+    match: dict = {"ring": {"$nin": ["", None]}}
+    if q:
+        import re
+        match["ring"] = {"$regex": re.escape(q), "$options": "i"}
+    pipeline = [{"$match": match},
+                {"$group": {"_id": {"ring": "$ring", "region": "$region"}, "count": {"$sum": 1}, "region": {"$first": "$region"}, "city": {"$first": "$city"},
+                            "lat": {"$avg": "$lat"}, "lng": {"$avg": "$lng"}}},
+                {"$sort": {"_id.ring": 1, "_id.region": 1}}, {"$limit": 500}]
+    rows = await db.cabinets.aggregate(pipeline).to_list(500)
+    return [{"ring": r["_id"]["ring"], "count": r["count"], "region": r["_id"].get("region") or "", "city": r.get("city") or "",
+             "lat": r["lat"], "lng": r["lng"]} for r in rows]
+
+
+# ---------------- Ribattiture ottici (cartelle PFS condivise) ----------------
+class Ottico(BaseModel):
+    n: int = Field(ge=1, le=64)
+    permuta: str = Field(default="", max_length=40)
+    note: str = Field(default="", max_length=200)
+
+
+class RibattituraIn(BaseModel):
+    pfs_code: str = Field(min_length=1, max_length=60)
+    splitter: str = Field(default="", max_length=60)
+    ottici: List[Ottico] = Field(default_factory=list, max_length=64)
+    notes: str = Field(default="", max_length=1000)
+
+
+class Ribattitura(RibattituraIn):
+    id: str
+    created_by: str
+    created_by_name: str
+    updated_by_name: str
+    created_at: str
+    updated_at: str
+
+
+@api.get("/ribattiture", response_model=List[Ribattitura])
+async def list_ribattiture(q: Optional[str] = None, user: dict = Depends(current_user)):
+    flt: dict = {}
+    if q:
+        import re
+        rx = {"$regex": re.escape(q), "$options": "i"}
+        flt["$or"] = [{"pfs_code": rx}, {"splitter": rx}, {"ottici.permuta": rx}]
+    docs = await db.ribattiture.find(flt, {"_id": 0}).sort("updated_at", -1).to_list(300)
+    return [Ribattitura(**d) for d in docs]
+
+
+@api.post("/ribattiture", response_model=Ribattitura, status_code=201)
+async def save_ribattitura(body: RibattituraIn, user: dict = Depends(current_user)):
+    t = now_iso()
+    code = body.pfs_code.strip().upper()
+    split = body.splitter.strip()
+    data = {**body.model_dump(), "pfs_code": code, "splitter": split, "updated_by_name": user["name"], "updated_at": t}
+    existing = await db.ribattiture.find_one({"pfs_code": code, "splitter": split}, {"_id": 0})
+    if existing:  # same PFS folder + splitter: update in place so the team always sees the latest
+        await db.ribattiture.update_one({"id": existing["id"]}, {"$set": data})
+        return Ribattitura(**{**existing, **data})
+    doc = Ribattitura(**data, id=str(uuid.uuid4()), created_by=user["id"], created_by_name=user["name"], created_at=t)
+    await db.ribattiture.insert_one(doc.model_dump())
+    return doc
+
+
+@api.delete("/ribattiture/{rid}")
+async def delete_ribattitura(rid: str, user: dict = Depends(current_user)):
+    d = await db.ribattiture.find_one({"id": rid}, {"_id": 0})
+    if not d:
+        raise HTTPException(404, "Cartella non trovata")
+    if d["created_by"] != user["id"] and not is_admin(user):
+        raise HTTPException(403, "Puoi eliminare solo le tue cartelle")
+    await db.ribattiture.delete_one({"id": rid})
+    return {"ok": True}
+
+
+# ---------------- Schemi di giunzione multi-cavo ----------------
+class SchemeCable(BaseModel):
+    name: str = Field(default="", max_length=60)
+    capacity: int = Field(ge=1, le=864)
+    from_cable: Optional[int] = Field(default=None, ge=0, le=50)
+    from_fiber: Optional[int] = Field(default=None, ge=1, le=864)
+    to_fiber: Optional[int] = Field(default=None, ge=1, le=864)
+    count: Optional[int] = Field(default=None, ge=1, le=864)
+
+
+class SchemeIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    color_code: str = Field(default="fibercop", max_length=20)
+    cabinet_id: Optional[str] = None
+    cables_in: List[SchemeCable] = Field(default_factory=list, max_length=20)
+    cables_out: List[SchemeCable] = Field(default_factory=list, max_length=50)
+
+
+class Scheme(SchemeIn):
+    id: str
+    created_by: str
+    created_by_name: str
+    created_at: str
+    updated_at: str
+
+
+@api.get("/schemes", response_model=List[Scheme])
+async def list_schemes(user: dict = Depends(current_user)):
+    docs = await db.schemes.find({}, {"_id": 0}).sort("updated_at", -1).to_list(300)
+    return [Scheme(**d) for d in docs]
+
+
+@api.post("/schemes", response_model=Scheme, status_code=201)
+async def create_scheme(body: SchemeIn, user: dict = Depends(current_user)):
+    t = now_iso()
+    doc = Scheme(**body.model_dump(), id=str(uuid.uuid4()), created_by=user["id"], created_by_name=user["name"], created_at=t, updated_at=t)
+    await db.schemes.insert_one(doc.model_dump())
+    return doc
+
+
+@api.put("/schemes/{sid}", response_model=Scheme)
+async def update_scheme(sid: str, body: SchemeIn, user: dict = Depends(current_user)):
+    d = await db.schemes.find_one({"id": sid}, {"_id": 0})
+    if not d:
+        raise HTTPException(404, "Schema non trovato")
+    await db.schemes.update_one({"id": sid}, {"$set": {**body.model_dump(), "updated_at": now_iso()}})
+    return Scheme(**{**d, **body.model_dump()})
+
+
+@api.delete("/schemes/{sid}")
+async def delete_scheme(sid: str, user: dict = Depends(current_user)):
+    d = await db.schemes.find_one({"id": sid}, {"_id": 0})
+    if not d:
+        raise HTTPException(404, "Schema non trovato")
+    if d["created_by"] != user["id"] and not is_admin(user):
+        raise HTTPException(403, "Puoi eliminare solo i tuoi schemi")
+    await db.schemes.delete_one({"id": sid})
+    return {"ok": True}
+
+
+# ---------------- Bulk import (admin) ----------------
+class ImportConfig(BaseModel):
+    mapping: dict
+    defaults: dict = {}
+    groups: Optional[List[str]] = None
+
+
+MAX_IMPORT_BYTES = 80 * 1024 * 1024
+
+
+@api.get("/import/template")
+async def import_template():
+    return Response(content=imp.TEMPLATE_CSV.encode("utf-8-sig"), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=modello_import_cogepapp.csv"})
+
+
+@api.post("/import/upload")
+async def import_upload(file: UploadFile = File(...), user: dict = Depends(admin_user)):
+    name = (file.filename or "").lower()
+    if not name.endswith((".csv", ".txt", ".xlsx", ".xlsm", ".xls")):
+        raise HTTPException(400, "Formato non supportato: usa CSV, XLSX o XLS")
+    data = await file.read()
+    if len(data) > MAX_IMPORT_BYTES:
+        raise HTTPException(413, "File troppo grande (max 80MB): dividilo per regione")
+    try:
+        header, rows = await run_in_threadpool(imp.parse_file, file.filename or "", data)
+    except Exception as exc:
+        logger.error("parse failed: %s", exc)
+        raise HTTPException(400, "Impossibile leggere il file. Controlla che sia un CSV o Excel valido.")
+    if not header or not rows:
+        raise HTTPException(400, "Il file non contiene righe da importare")
+    job = await imp.store_job(db, user, file.filename or "file", header, rows)
+    job.pop("_id", None)
+    return {**job, "fields": imp.FIELDS}
+
+
+async def get_job(job_id: str, user: dict) -> dict:
+    job = await db.import_jobs.find_one({"id": job_id, "user_id": user["id"]}, {"_id": 0})
+    if not job:
+        raise HTTPException(404, "Import non trovato o scaduto")
+    return job
+
+
+def clean_mapping(m: dict, ncols: int) -> dict:
+    out = {}
+    for f in imp.FIELDS:
+        v = m.get(f)
+        out[f] = v if isinstance(v, int) and 0 <= v < ncols else None
+    return out
+
+
+def clean_defaults(d: dict) -> dict:
+    out = {}
+    if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"):
+        out["type"] = d["type"]
+    if d.get("operator") in ("Open Fiber", "FiberCop"):
+        out["operator"] = d["operator"]
+    if d.get("status") in ("attivo", "in_lavorazione", "guasto", "pianificato"):
+        out["status"] = d["status"]
+    return out
+
+
+@api.post("/import/{job_id}/validate")
+async def import_validate(job_id: str, body: ImportConfig, user: dict = Depends(admin_user)):
+    job = await get_job(job_id, user)
+    if job["status"] == "running":
+        raise HTTPException(409, "Import in corso")
+    mapping = clean_mapping(body.mapping, len(job["columns"]))
+    if mapping["code"] is None:
+        raise HTTPException(400, "Abbina la colonna del codice")
+    if (mapping["lat"] is None or mapping["lng"] is None) and mapping["coords"] is None:
+        raise HTTPException(400, "Abbina latitudine e longitudine (o una colonna coordinate)")
+    summary = await imp.validate(db, job_id, mapping, clean_defaults(body.defaults))
+    summary["imported_groups"] = job.get("imported_groups", [])
+    return summary
+
+
+@api.post("/import/{job_id}/commit")
+async def import_commit(job_id: str, body: ImportConfig, user: dict = Depends(admin_user)):
+    job = await get_job(job_id, user)
+    if job["status"] == "running":
+        raise HTTPException(409, "Import già in corso")
+    mapping = clean_mapping(body.mapping, len(job["columns"]))
+    if mapping["code"] is None:
+        raise HTTPException(400, "Abbina la colonna del codice")
+    if body.groups is not None and len(body.groups) == 0:
+        raise HTTPException(400, "Seleziona almeno un blocco da importare")
+    claimed = await db.import_jobs.find_one_and_update({"id": job_id, "status": {"$ne": "running"}},
+                                                       {"$set": {"status": "running", "progress": 0, "result": None}})
+    if not claimed:
+        raise HTTPException(409, "Import già in corso")
+    task = asyncio.create_task(imp.commit(db, job_id, user, mapping, clean_defaults(body.defaults), body.groups or None))
+    app.state.import_tasks = getattr(app.state, "import_tasks", set())
+    app.state.import_tasks.add(task)
+    task.add_done_callback(app.state.import_tasks.discard)
+    return {"status": "running"}
+
+
+@api.get("/import/{job_id}")
+async def import_status(job_id: str, user: dict = Depends(admin_user)):
+    job = await get_job(job_id, user)
+    return {k: job.get(k) for k in ("id", "filename", "status", "progress", "result", "total_rows", "imported_groups", "error")}
+
+
 app.include_router(api)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -478,6 +779,7 @@ async def seed():
         splices = [Splice(in_tube=1, in_fiber=f, out_tube=1 + (i % 2), out_fiber=f, loss_db=round(0.02 + 0.01 * (f % 4), 2)).model_dump()
                    for f in range(1, 9)]
         cab = Cabinet(code=code, type=typ, operator=op, status=st, address=addr, city=city, lat=lat, lng=lng,
+                      region="Lombardia" if city == "Milano" else "Lazio", ring=f"Anello {city[:2].upper()}-01",
                       fiber_count=fibers, tubes=tubes, cable_in=f"Cavo {fibers}F primario", cable_out=f"Cavo {max(fibers // 2, 12)}F distribuzione",
                       access_notes="Chiave triangolare 10mm. Accesso dal marciapiede lato civici pari.",
                       notes="Dati demo di esempio — modificabili.", id=str(uuid.uuid4()), splices=splices,
@@ -492,6 +794,8 @@ async def seed():
 
 @app.on_event("startup")
 async def startup():
+    # imports interrupted by a restart can never finish: release them so they can be retried
+    await db.import_jobs.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Import interrotto dal riavvio del server: riprova"}})
     app.state.index_task = asyncio.create_task(ensure_indexes())
     try:
         await seed()

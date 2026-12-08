@@ -30,6 +30,8 @@ export default function CabinetForm() {
   const [status, setStatus] = useState<CabStatus>("attivo");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
+  const [region, setRegion] = useState("");
+  const [ring, setRing] = useState("");
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [fibers, setFibers] = useState("");
@@ -50,6 +52,8 @@ export default function CabinetForm() {
     setStatus(existing.status);
     setAddress(existing.address);
     setCity(existing.city);
+    setRegion(existing.region ?? "");
+    setRing(existing.ring ?? "");
     setLat(String(existing.lat));
     setLng(String(existing.lng));
     setFibers(String(existing.fiber_count));
@@ -98,6 +102,8 @@ export default function CabinetForm() {
       status,
       address: address.trim(),
       city: city.trim(),
+      region: region.trim(),
+      ring: ring.trim(),
       lat: la,
       lng: ln,
       fiber_count: parseInt(fibers, 10) || 0,
@@ -156,6 +162,10 @@ export default function CabinetForm() {
         </View>
         <Field label="Indirizzo" testID="cabinet-form-address-input" value={address} onChangeText={setAddress} placeholder="Via Padova 45" error={err.address} />
         <Field label="Città" testID="cabinet-form-city-input" value={city} onChangeText={setCity} placeholder="Milano" />
+        <View style={s.grid}>
+          <Field style={{ flex: 1 }} label="Regione" testID="cabinet-form-region-input" value={region} onChangeText={setRegion} placeholder="Lombardia" />
+          <Field style={{ flex: 1 }} label="Anello" testID="cabinet-form-ring-input" value={ring} onChangeText={setRing} placeholder="Anello 05" />
+        </View>
 
         <Text style={s.group}>DATI TECNICI</Text>
         <View style={s.grid}>

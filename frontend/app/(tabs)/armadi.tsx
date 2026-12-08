@@ -8,7 +8,8 @@ import { Cabinet, CABINET_TYPES, CabinetType, TYPE_COLOR } from "@/src/api";
 import AuthImage from "@/src/components/AuthImage";
 import { Button, Chip, Icon, IconButton, Loading, StateView, StatusBadge } from "@/src/components/ui";
 import { usesNativeTabs } from "@/src/navigation";
-import { useCabinets } from "@/src/queries";
+import { useAuth } from "@/src/auth";
+import { useCabinetPages } from "@/src/queries";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 export default function CabinetsScreen() {
@@ -23,7 +24,9 @@ export default function CabinetsScreen() {
     const t = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, isLoading, isError, refetch, isRefetching } = useCabinets({ type: type || undefined, q: dq || undefined });
+  const { user } = useAuth();
+  const { data: pages, isLoading, isError, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useCabinetPages({ type: type || undefined, q: dq || undefined });
+  const data = pages?.pages.flat();
 
   const renderItem = ({ item, index }: { item: Cabinet; index: number }) => (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 8) * 40)}>
@@ -42,10 +45,10 @@ export default function CabinetsScreen() {
             <StatusBadge status={item.status} />
           </View>
           <Text style={s.meta}>
-            {item.type} · {item.operator} · {item.fiber_count}F
+            {item.type} · {item.operator} · {item.fiber_count}F{item.ring ? ` · ${item.ring}` : ""}
           </Text>
           <Text style={s.addr} numberOfLines={1}>
-            {item.address}, {item.city}
+            {item.address}{item.city && item.city !== item.address ? `, ${item.city}` : ""}
           </Text>
         </View>
       </Pressable>
@@ -57,7 +60,10 @@ export default function CabinetsScreen() {
       <View style={[s.header, { paddingTop: insets.top + spacing.sm }]}>
         <View style={s.titleRow}>
           <Text style={s.title}>ARMADI</Text>
-          <IconButton icon="plus" testID="cabinets-add-button" filled onPress={() => router.push("/cabinet/form")} />
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            {user?.is_admin ? <IconButton icon="file-upload" testID="cabinets-import-button" filled onPress={() => router.push("/import")} /> : null}
+            <IconButton icon="plus" testID="cabinets-add-button" filled onPress={() => router.push("/cabinet/form")} />
+          </View>
         </View>
         <View style={s.search}>
           <Icon name="magnify" color={colors.muted} />
@@ -103,6 +109,9 @@ export default function CabinetsScreen() {
           renderItem={renderItem}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: bottomChrome + spacing.xl }}
           keyboardDismissMode="on-drag"
+          onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={isFetchingNextPage ? <Loading /> : null}
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.brandPrimary} />}
           ListEmptyComponent={
             <StateView

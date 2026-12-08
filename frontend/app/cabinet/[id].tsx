@@ -176,7 +176,7 @@ export default function CabinetDetail() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.addr}>{cab.address}</Text>
                   <Text style={s.small}>
-                    {cab.city} · {cab.lat.toFixed(5)}, {cab.lng.toFixed(5)}
+                    {[cab.city !== cab.address ? cab.city : "", cab.region, cab.ring].filter(Boolean).join(" · ")} · {cab.lat.toFixed(5)}, {cab.lng.toFixed(5)}
                   </Text>
                 </View>
                 <View style={s.navBtn}>

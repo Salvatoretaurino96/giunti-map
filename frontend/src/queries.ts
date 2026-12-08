@@ -1,23 +1,62 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
-import { api, Cabinet, Intervention } from "@/src/api";
+import { api, Cabinet, CabinetType, Intervention } from "@/src/api";
+import { MapBounds } from "@/src/components/map-html";
 
-export function useCabinets(params: { type?: string; q?: string } = {}) {
-  const qs = new URLSearchParams();
-  if (params.type) qs.set("type", params.type);
-  if (params.q) qs.set("q", params.q);
-  const s = qs.toString();
-  return useQuery({ queryKey: ["cabinets", params], queryFn: () => api<Cabinet[]>(`/cabinets${s ? `?${s}` : ""}`) });
+const PAGE = 50;
+
+function qs(params: Record<string, string | number | boolean | undefined>) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== "" && v !== false) q.set(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : "";
 }
 
-export function useCabinet(id?: string) {
+export function useCabinets(params: { type?: string; q?: string; ring?: string; region?: string; limit?: number } = {}) {
+  return useQuery({
+    queryKey: ["cabinets", params],
+    queryFn: () => api<Cabinet[]>(`/cabinets${qs({ ...params, limit: params.limit ?? PAGE })}`),
+  });
+}
+
+export function useCabinetPages(params: { type?: string; q?: string }) {
+  return useInfiniteQuery({
+    queryKey: ["cabinets", "pages", params],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api<Cabinet[]>(`/cabinets${qs({ ...params, limit: PAGE, skip: pageParam })}`),
+    getNextPageParam: (last, all) => (last.length < PAGE ? undefined : all.length * PAGE),
+  });
+}
+
+export type MapData = {
+  total: number;
+  points: { id: string; lat: number; lng: number; type: CabinetType; code: string }[];
+  clusters: { lat: number; lng: number; count: number }[];
+};
+
+export function useMapData(bounds: MapBounds | null, type?: string) {
+  const b = bounds
+    ? {
+        min_lat: bounds.min_lat.toFixed(4),
+        max_lat: bounds.max_lat.toFixed(4),
+        min_lng: bounds.min_lng.toFixed(4),
+        max_lng: bounds.max_lng.toFixed(4),
+      }
+    : null;
+  return useQuery({
+    queryKey: ["cabinets", "map", b, type],
+    queryFn: () => api<MapData>(`/cabinets/map${qs({ ...b!, type })}`),
+    enabled: !!b,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCabinet(id?: string | null) {
   return useQuery({ queryKey: ["cabinet", id], queryFn: () => api<Cabinet>(`/cabinets/${id}`), enabled: !!id });
 }
 
 export function useInterventions(params: { cabinet_id?: string; mine?: boolean } = {}) {
-  const qs = new URLSearchParams();
-  if (params.cabinet_id) qs.set("cabinet_id", params.cabinet_id);
-  if (params.mine) qs.set("mine", "true");
-  const s = qs.toString();
-  return useQuery({ queryKey: ["interventions", params], queryFn: () => api<Intervention[]>(`/interventions${s ? `?${s}` : ""}`) });
+  return useQuery({ queryKey: ["interventions", params], queryFn: () => api<Intervention[]>(`/interventions${qs(params)}`) });
 }

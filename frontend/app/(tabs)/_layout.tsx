@@ -28,8 +28,8 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Label>Registro</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="calcolatore">
-          <NativeTabs.Trigger.Icon sf="function" />
-          <NativeTabs.Trigger.Label>Calcolo</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon sf="wrench.and.screwdriver.fill" />
+          <NativeTabs.Trigger.Label>Strumenti</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     );
@@ -59,7 +59,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="mappa" options={{ title: "Mappa", tabBarIcon: icon("map-marker-radius"), tabBarButtonTestID: "tab-mappa" }} />
       <Tabs.Screen name="armadi" options={{ title: "Armadi", tabBarIcon: icon("server-network"), tabBarButtonTestID: "tab-armadi" }} />
       <Tabs.Screen name="registro" options={{ title: "Registro", tabBarIcon: icon("clipboard-list"), tabBarButtonTestID: "tab-registro" }} />
-      <Tabs.Screen name="calcolatore" options={{ title: "Calcolo", tabBarIcon: icon("calculator-variant"), tabBarButtonTestID: "tab-calcolatore" }} />
+      <Tabs.Screen name="calcolatore" options={{ title: "Strumenti", tabBarIcon: icon("toolbox"), tabBarButtonTestID: "tab-calcolatore" }} />
     </Tabs>
   );
 }

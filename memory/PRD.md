@@ -30,3 +30,10 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - P1: PDF/Excel export of interventions for reports
 - P2: Pin clustering on map, CSV import of cabinets
 - P2: Team roles (capo squadra), photo annotations
+
+## 2026-12-08 — Import massivo + Strumenti (Fiber Tools style)
+- Admin-only bulk import (ADMIN_EMAILS in backend/.env, demo@cogepapp.it for now): CSV/XLSX/XLS up to 80MB, auto column detection + manual mapping, defaults, validation summary (errors per row, new vs update, duplicates, per-region blocks), commit per region in background with progress; existing codes updated (photos/splices kept). Template at /api/import/template.
+- Map: bbox loading + server clustering (handles 100k+ points); Armadi list paginated; cabinets have region + ring.
+- Strumenti tab: PFS cartoline/quartine, PTE verifica tubetto, codici colore (FiberCop/TIM, TIA-598-C), ribattiture ottici (shared PFS folders), barcode Code 128 (fullscreen, recent), posizioni per anello (near me + navigation), schema di giunzione multi-cavo N−/N+ (save shared, PDF, copy/share), budget ottico.
+- Offline: react-query cache persisted on device (7 days).
+- Pending/backlog: Foto/Video GPS with stamp, barcode scanning via camera, Open Fiber/Enel/Infratel color tables (need confirmed specs), Google Sheets sync, FiberCop modules management, admin UI to promote users, CSV/Excel export of schemes.

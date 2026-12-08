@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { api, loadToken, saveToken, setUnauthorizedHandler, User } from "@/src/api";
-import { queryClient } from "@/src/query-client";
+import { persister, queryClient } from "@/src/query-client";
 
 type AuthState = {
   user: User | null;
@@ -22,6 +22,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await saveToken(null);
     queryClient.clear();
+    await persister.removeClient();
     setUser(null);
   }, []);
 
