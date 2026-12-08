@@ -41,7 +41,7 @@ export default function Stepper({ label, value, onChange, min, max, testID }: { 
 const useStyles = makeStyles((c) => ({
   wrap: { gap: spacing.xs },
   label: { fontFamily: fonts.medium, fontSize: 12, color: c.onSurfaceTertiary, textTransform: "uppercase", letterSpacing: 0.8 },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, alignSelf: "stretch" },
   btn: { width: 56, height: 56, borderRadius: radius.md, backgroundColor: c.surfaceTertiary, alignItems: "center", justifyContent: "center" },
-  input: { flex: 1, height: 56, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, textAlign: "center", fontFamily: fonts.display, fontSize: 34, color: c.onSurface },
+  input: { flex: 1, minWidth: 0, width: "100%", height: 56, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.border, textAlign: "center", fontFamily: fonts.display, fontSize: 34, color: c.onSurface },
 }));

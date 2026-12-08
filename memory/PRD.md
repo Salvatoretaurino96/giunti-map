@@ -37,3 +37,4 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - Strumenti tab: PFS cartoline/quartine, PTE verifica tubetto, codici colore (FiberCop/TIM, TIA-598-C), ribattiture ottici (shared PFS folders), barcode Code 128 (fullscreen, recent), posizioni per anello (near me + navigation), schema di giunzione multi-cavo N−/N+ (save shared, PDF, copy/share), budget ottico.
 - Offline: react-query cache persisted on device (7 days).
 - Pending/backlog: Foto/Video GPS with stamp, barcode scanning via camera, Open Fiber/Enel/Infratel color tables (need confirmed specs), Google Sheets sync, FiberCop modules management, admin UI to promote users, CSV/Excel export of schemes.
+- 2026-12-08: Codici colore tool: "Per tipo di cavo" mode (12–432 fo, tube size auto 12/24/36) → tube number + tube color + fiber color (with tacchettature), tappable cable structure table
