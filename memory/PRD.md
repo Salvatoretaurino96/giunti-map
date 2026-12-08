@@ -23,6 +23,8 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - Profile with stats and network-point legend
 - Demo data: 8 cabinets (Milano/Roma) + demo user demo@cogepapp.it / Demo1234!
 
+- 2026-12-08: Login/register header now shows the COGEPA logo (assets/images/cogepa-logo.png) on a white panel instead of the stock photo
+
 ## Backlog
 - P1: Offline mode / cache for areas with no signal
 - P1: PDF/Excel export of interventions for reports
