@@ -117,6 +117,13 @@ export default function Anelli() {
           keyExtractor={(r) => `${r.ring}|${r.region}`}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, paddingBottom: insets.bottom + spacing.xl }}
           keyboardDismissMode="on-drag"
+          ListHeaderComponent={
+            (data?.length ?? 0) >= 500 ? (
+              <Text style={s.small} testID="rings-truncated-notice">
+                Mostrati i primi 500 anelli: cerca per sigla (es. NA_01) per trovare gli altri.
+              </Text>
+            ) : null
+          }
           ListEmptyComponent={<StateView icon="map-marker-path" title="Nessun anello" subtitle="Assegna l'anello ai punti (scheda armadio o import massivo)." testID="rings-empty" />}
           renderItem={({ item }) => (
             <View style={s.card}>

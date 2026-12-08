@@ -62,7 +62,7 @@ export function fileUrl(path: string) {
 
 export type User = { id: string; name: string; email: string; company: string; is_admin: boolean };
 export type CabinetType = "ROE" | "PFP" | "PFS" | "MUFFOLA" | "PTE" | "ARMADIO";
-export type Operator = "Open Fiber" | "FiberCop";
+export type Operator = "Open Fiber" | "FiberCop" | "Non indicato";
 export type CabStatus = "attivo" | "in_lavorazione" | "guasto" | "pianificato";
 
 export type Splice = {
@@ -84,6 +84,8 @@ export type CabinetInput = {
   city: string;
   region: string;
   ring: string;
+  province?: string;
+  source?: string;
   lat: number;
   lng: number;
   fiber_count: number;
@@ -122,7 +124,7 @@ export type Intervention = {
 };
 
 export const CABINET_TYPES: CabinetType[] = ["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"];
-export const OPERATORS: Operator[] = ["Open Fiber", "FiberCop"];
+export const OPERATORS: Operator[] = ["Open Fiber", "FiberCop", "Non indicato"];
 export const STATUSES: { key: CabStatus; label: string }[] = [
   { key: "attivo", label: "Attivo" },
   { key: "in_lavorazione", label: "In lavorazione" },

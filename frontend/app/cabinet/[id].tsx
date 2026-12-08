@@ -18,7 +18,7 @@ import { useToast } from "@/src/components/toast";
 import { Badge, Button, ChipRow, Icon, IconButton, Loading, SectionTitle, StateView, StatusBadge } from "@/src/components/ui";
 import { TIA598 } from "@/src/fiber";
 import { usePermissionFlow } from "@/src/hooks/usePermissionFlow";
-import { useCabinet, useInterventions } from "@/src/queries";
+import { useCabinet, useInterventions, useRibattiture } from "@/src/queries";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { uploadForm } from "@/src/utils/upload";
 
@@ -35,6 +35,7 @@ export default function CabinetDetail() {
   const qc = useQueryClient();
   const { data: cab, isLoading, isError } = useCabinet(id);
   const { data: hist } = useInterventions({ cabinet_id: id });
+  const { data: ribs } = useRibattiture(cab?.code);
   const [tab, setTab] = useState<Tab>("info");
   const [uploading, setUploading] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -136,6 +137,7 @@ export default function CabinetDetail() {
               <Badge label={cab.type} color={TYPE_COLOR[cab.type]} textColor="#101010" />
               <Badge label={cab.operator.toUpperCase()} color={colors.surfaceTertiary} textColor={colors.onSurface} />
               <StatusBadge status={cab.status} />
+              {cab.source ? <Badge label={`FONTE: ${cab.source.toUpperCase()}`} color={colors.surfaceInverse} textColor={colors.onSurfaceInverse} /> : null}
             </View>
             <Text style={s.code} testID="cabinet-code">
               {cab.code}
@@ -176,7 +178,7 @@ export default function CabinetDetail() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.addr}>{cab.address}</Text>
                   <Text style={s.small}>
-                    {[cab.city !== cab.address ? cab.city : "", cab.region, cab.ring].filter(Boolean).join(" · ")} · {cab.lat.toFixed(5)}, {cab.lng.toFixed(5)}
+                    {[cab.city !== cab.address ? cab.city : "", cab.region, cab.ring ? `Anello ${cab.ring}` : ""].filter(Boolean).join(" · ")} · {cab.lat.toFixed(5)}, {cab.lng.toFixed(5)}
                   </Text>
                 </View>
                 <View style={s.navBtn}>
@@ -189,6 +191,26 @@ export default function CabinetDetail() {
                 <Spec label="Giunzioni" value={`${cab.splices.length}`} />
                 <Spec label="Stato" value={statusLabel(cab.status)} small />
               </View>
+              {ribs?.length ? (
+                <>
+                  <SectionTitle>RIBATTITURE OTTICI</SectionTitle>
+                  {ribs.map((r) => (
+                    <Pressable
+                      key={r.id}
+                      style={s.addrCard}
+                      testID={`cabinet-ribattitura-${r.splitter}`}
+                      onPress={() => router.push({ pathname: "/tools/ribattiture", params: { pfs: r.pfs_code, splitter: r.splitter } })}
+                    >
+                      <Icon name="folder-network" color={colors.brandPrimary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.addr}>{r.splitter || "Splitter"}</Text>
+                        <Text style={s.small}>{r.ottici.filter((o) => o.permuta).length} ottici compilati</Text>
+                      </View>
+                      <Icon name="chevron-right" color={colors.muted} />
+                    </Pressable>
+                  ))}
+                </>
+              ) : null}
               <SectionTitle>CAVI</SectionTitle>
               <Row icon="arrow-right-bold-circle" label="Cavo ingresso" value={cab.cable_in || "—"} />
               <Row icon="arrow-left-bold-circle" label="Cavo uscita" value={cab.cable_out || "—"} />

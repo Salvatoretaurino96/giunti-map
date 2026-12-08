@@ -60,3 +60,13 @@ export function useCabinet(id?: string | null) {
 export function useInterventions(params: { cabinet_id?: string; mine?: boolean } = {}) {
   return useQuery({ queryKey: ["interventions", params], queryFn: () => api<Intervention[]>(`/interventions${qs(params)}`) });
 }
+
+export type RibFolder = { id: string; pfs_code: string; splitter: string; ottici: { n: number; permuta: string; note: string }[]; notes: string; created_by: string; updated_by_name: string; updated_at: string };
+
+export function useRibattiture(pfsCode?: string) {
+  return useQuery({
+    queryKey: ["ribattiture", "pfs", pfsCode],
+    queryFn: async () => (await api<RibFolder[]>(`/ribattiture?q=${encodeURIComponent(pfsCode!)}`)).filter((r) => r.pfs_code === pfsCode),
+    enabled: !!pfsCode,
+  });
+}

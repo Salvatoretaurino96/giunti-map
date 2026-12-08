@@ -197,7 +197,7 @@ async def admin_user(user: dict = Depends(current_user)) -> dict:
 
 # ---------------- Models ----------------
 CabinetType = Literal["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"]
-Operator = Literal["Open Fiber", "FiberCop"]
+Operator = Literal["Open Fiber", "FiberCop", "Non indicato"]
 Status = Literal["attivo", "in_lavorazione", "guasto", "pianificato"]
 
 
@@ -229,6 +229,8 @@ class CabinetIn(BaseModel):
     city: str = Field(default="", max_length=80)
     region: str = Field(default="", max_length=80)
     ring: str = Field(default="", max_length=60)
+    province: str = Field(default="", max_length=80)
+    source: str = Field(default="", max_length=40)
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     fiber_count: int = Field(default=0, ge=0, le=1728)
@@ -697,7 +699,7 @@ def clean_defaults(d: dict) -> dict:
     out = {}
     if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"):
         out["type"] = d["type"]
-    if d.get("operator") in ("Open Fiber", "FiberCop"):
+    if d.get("operator") in ("Open Fiber", "FiberCop", "Non indicato"):
         out["operator"] = d["operator"]
     if d.get("status") in ("attivo", "in_lavorazione", "guasto", "pianificato"):
         out["status"] = d["status"]

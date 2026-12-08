@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
-import React, { useEffect, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,12 +33,27 @@ export default function Ribattiture() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [armDel, setArmDel] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ pfs?: string; splitter?: string }>();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (params.pfs) setSearch(params.pfs);
+  }, [params.pfs]);
   const { data: folders } = useQuery({ queryKey: ["ribattiture", search], queryFn: () => api<Folder[]>(`/ribattiture${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ""}`) });
 
   useEffect(() => {
     const n = parseInt(count, 10);
     setOttici((o) => (o.length === n ? o : Array.from({ length: n }, (_, i) => o[i] ?? { n: i + 1, permuta: "", note: "" })));
   }, [count]);
+
+  useEffect(() => {
+    if (opened.current || !params.pfs || !folders) return;
+    const f = folders.find((x) => x.pfs_code === params.pfs && (!params.splitter || x.splitter === params.splitter));
+    if (f) {
+      opened.current = true;
+      load(f);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folders, params.pfs, params.splitter]);
 
   const filled = ottici.filter((o) => o.permuta.trim()).length;
   const asText = () =>

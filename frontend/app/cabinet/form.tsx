@@ -104,6 +104,8 @@ export default function CabinetForm() {
       city: city.trim(),
       region: region.trim(),
       ring: ring.trim(),
+      province: existing?.province ?? "",
+      source: existing?.source ?? "",
       lat: la,
       lng: ln,
       fiber_count: parseInt(fibers, 10) || 0,
