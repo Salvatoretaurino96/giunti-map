@@ -45,11 +45,18 @@ export const SPLITTERS = [
   { label: "1:64", loss: 20.5 },
 ];
 
+// Physical cable colors (identical in any theme).
+const HEX: Record<string, string> = {
+  Rosso: "#E53935", Verde: "#2EA043", Giallo: "#FFEB3B", Marrone: "#8B5A2B", Blu: "#1E63D6", Viola: "#8E44AD",
+  Nero: "#000000", Rosa: "#FF80AB", Arancio: "#FF8A00", Turchese: "#00BCD4", Bianco: "#FFFFFF", Grigio: "#8C959F",
+};
+const seq = (names: string[]) => names.map((name) => ({ name, hex: HEX[name] }));
+
 // ---- Italian operator color codes (support tool: always verify with the network operator specs) ----
-export type ColorCodeKey = "fibercop" | "tia";
+export type ColorCodeKey = "fibercop" | "openfiber" | "enel" | "tia";
 export const COLOR_CODES: Record<ColorCodeKey, { label: string; colors: { name: string; hex: string }[] }> = {
   fibercop: {
-    label: "FiberCop / TIM",
+    label: "FiberCop / TIM (ST 908)",
     colors: [
       { name: "Rosso", hex: "#E53935" },
       { name: "Verde", hex: "#2EA043" },
@@ -65,6 +72,8 @@ export const COLOR_CODES: Record<ColorCodeKey, { label: string; colors: { name: 
       { name: "Grigio", hex: "#8C959F" },
     ],
   },
+  openfiber: { label: "Open Fiber (ST 1701)", colors: seq(["Rosso", "Verde", "Giallo", "Marrone", "Blu", "Viola", "Grigio", "Arancio", "Rosa", "Bianco", "Nero", "Turchese"]) },
+  enel: { label: "Enel", colors: seq(["Rosso", "Verde", "Giallo", "Marrone", "Blu", "Viola", "Rosa", "Arancio", "Grigio", "Nero", "Turchese", "Bianco"]) },
   tia: { label: "TIA-598-C", colors: TIA598.map((c) => ({ name: c.name, hex: c.hex })) },
 };
 export const COLOR_CODE_OPTIONS = (Object.keys(COLOR_CODES) as ColorCodeKey[]).map((k) => ({ key: k, label: COLOR_CODES[k].label }));

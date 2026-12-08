@@ -33,13 +33,15 @@ export function buildRows(code: ColorCodeKey, cin: Cable[], cout: Cable[]) {
 const st = (n: number) => (n === 1 ? " T" : n === 2 ? " TT" : "");
 
 export function schemeText(name: string, code: ColorCodeKey, cin: Cable[], cout: Cable[], rows: SpliceRow[]) {
-  const lines = [`SCHEMA DI GIUNZIONE ${name}`, `Codice colori: ${COLOR_CODES[code].label}`, ""];
+  const lines = ["SCHEMA DI GIUNZIONE", ...(name && name !== "Senza nome" ? [`PD / PFS: ${name}`] : []), `Rete: ${COLOR_CODES[code].label.replace(/ \((ST [^)]+)\)/, " – $1")}`];
+  cin.forEach((c, i) => lines.push(`N- ${i + 1}: ${c.name || `Cavo ${i + 1}`} (${c.capacity} fo)`));
+  lines.push("");
   cout.forEach((c, i) => {
     const r = rows.filter((x) => x.outIdx === i);
     if (!r.length) return;
     const src = cin[c.from_cable ?? 0];
-    lines.push(`${src?.name || "N−"} (${src?.capacity}fo) → ${c.name || `N+ ${i + 1}`} (${c.capacity}fo)`);
-    r.forEach((x) => lines.push(`T${x.nTube} F${x.nFiber} ${x.nColor.toUpperCase()}${st(x.nStripe)}  ⇄  ${x.pColor.toUpperCase()}${st(x.pStripe)} F${x.pFiber} T${x.pTube}`));
+    lines.push(`== ${src?.name || "N-"} -> ${c.name || `Cavo N+ ${i + 1}`} (${c.capacity} fo) ==`);
+    r.forEach((x) => lines.push(`T${x.nTube} F${x.nFiber} ${x.nColor.toUpperCase()}${st(x.nStripe)}  <->  ${x.pColor.toUpperCase()}${st(x.pStripe)} F${x.pFiber} T${x.pTube}`));
     lines.push("");
   });
   return lines.join("\n");
@@ -63,6 +65,6 @@ export function schemeHtml(name: string, code: ColorCodeKey, cin: Cable[], cout:
   body{font-family:Helvetica,Arial,sans-serif;color:#111;padding:24px}h1{color:#D32F2F;margin:0}h3{margin:18px 0 6px}
   table{border-collapse:collapse;width:100%;font-size:12px}th{background:#101010;color:#fff;padding:6px}td{border-bottom:1px solid #ddd;padding:5px;text-align:center}
   .meta{color:#555;font-size:12px;margin-bottom:12px}</style></head><body>
-  <h1>COGEPA · Schema di giunzione</h1><div class="meta">${name} · Codice colori ${COLOR_CODES[code].label} · ${rows.length} giunzioni · ${new Date().toLocaleDateString("it-IT")}</div>
+  <h1>COGEPA · Schema di giunzione</h1><div class="meta">${name} · Rete: ${COLOR_CODES[code].label} · ${rows.length} giunzioni · ${new Date().toLocaleDateString("it-IT")}</div>
   ${sections}<p class="meta">T = tacchettata · TT = doppio tacchettata. Strumento di supporto: verificare con le specifiche del gestore.</p></body></html>`;
 }

@@ -12,7 +12,7 @@ import ColorSwatch from "@/src/components/ColorSwatch";
 import ScreenHeader from "@/src/components/ScreenHeader";
 import { useToast } from "@/src/components/toast";
 import { Button, Chip, ChipRow, Field, Icon, IconButton, tap } from "@/src/components/ui";
-import { CABLE_CAPACITIES, COLOR_CODE_OPTIONS, ColorCodeKey, fiberInfo, tubeSizeFor } from "@/src/fiber";
+import { CABLE_CAPACITIES, COLOR_CODE_OPTIONS, COLOR_CODES, ColorCodeKey, fiberInfo, tubeSizeFor } from "@/src/fiber";
 import { buildRows, Cable, schemeHtml, schemeText } from "@/src/scheme";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
@@ -73,7 +73,7 @@ export default function SchemaScreen() {
   const load = (x: Saved) => {
     setId(x.id);
     setName(x.name);
-    setCode(x.color_code === "tia" ? "tia" : "fibercop");
+    setCode(x.color_code in COLOR_CODES ? x.color_code : "fibercop");
     setCin(x.cables_in.length ? x.cables_in : [{ name: "Cavo 1", capacity: 48 }]);
     setCout(x.cables_out);
     setActive(0);

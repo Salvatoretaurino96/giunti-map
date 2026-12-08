@@ -146,7 +146,7 @@ export default function ColorTables() {
             );
           })}
         </View>
-        <Text style={s.note}>Tabelle di supporto: verifica sempre con le specifiche del gestore. Altri codici (Open Fiber, Enel, Infratel) possono essere aggiunti su richiesta.</Text>
+        <Text style={s.note}>Tabelle di supporto: verifica sempre con le specifiche del gestore. Codici FiberCop (ST 908), Open Fiber (ST 1701) ed Enel da schemi di giunzione reali; i tubetti seguono la stessa sequenza.</Text>
       </KeyboardAwareScrollView>
     </View>
   );
