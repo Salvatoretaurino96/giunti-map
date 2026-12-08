@@ -9,6 +9,7 @@ type AuthState = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, company: string) => Promise<void>;
   logout: () => Promise<void>;
+  refresh: () => Promise<User>;
 };
 
 const Ctx = createContext<AuthState | null>(null);
@@ -55,7 +56,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(r.user);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  const refresh = useCallback(async () => {
+    const u = await api<User>("/auth/me");
+    setUser(u);
+    return u;
+  }, []);
+
+  const value = useMemo(() => ({ user, loading, login, register, logout, refresh }), [user, loading, login, register, logout, refresh]);
   return <Ctx.Provider value={value}>{loading ? null : children}</Ctx.Provider>;
 }
 

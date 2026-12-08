@@ -18,6 +18,7 @@ const TOOLS: { n: string; title: string; sub: string; icon: IconName; route: str
   { n: "07", title: "Posizioni per anello", sub: "Coordinate e navigazione per anello", icon: "map-marker-path", route: "/tools/anelli" },
   { n: "08", title: "Schema di giunzione", sub: "Più cavi N− / N+ · PDF", icon: "transit-connection-variant", route: "/tools/schema" },
   { n: "09", title: "Budget ottico", sub: "Attenuazione, potenza RX e margine", icon: "calculator-variant", route: "/tools/budget" },
+  { n: "10", title: "Proponi posizione", sub: "Nuovi punti o correzioni con GPS e foto", icon: "map-marker-plus", route: "/tools/proponi" },
 ];
 
 export default function ToolsHub() {

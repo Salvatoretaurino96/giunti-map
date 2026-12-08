@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, CABINET_TYPES, TYPE_COLOR, TYPE_LABEL } from "@/src/api";
+import { api, CABINET_TYPES, DONATION_URL, TYPE_COLOR, TYPE_LABEL } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import ScreenHeader from "@/src/components/ScreenHeader";
 import { Button, Icon } from "@/src/components/ui";
@@ -18,6 +18,11 @@ export default function Profile() {
   const { colors } = useTheme();
   const { user, logout } = useAuth();
   const { data } = useQuery({ queryKey: ["stats"], queryFn: () => api<Stats>("/stats") });
+  const counts = useQuery({
+    queryKey: ["admin-counts"],
+    queryFn: () => api<{ users: number; proposals: number }>("/admin/pending-counts"),
+    enabled: !!user?.is_admin,
+  });
 
   return (
     <View style={s.root}>
@@ -61,8 +66,26 @@ export default function Profile() {
           ))}
         </View>
         {user?.is_admin ? (
-          <Button title="Import massivo CSV / Excel" icon="file-upload" variant="secondary" testID="profile-import-button" onPress={() => router.push("/import")} />
+          <>
+            <Text style={s.group}>AMMINISTRAZIONE</Text>
+            <Button
+              title={`Richieste iscrizione${counts.data ? ` (${counts.data.users})` : ""}`}
+              icon="account-clock"
+              variant={counts.data?.users ? "primary" : "secondary"}
+              testID="profile-admin-users-button"
+              onPress={() => router.push("/admin/users")}
+            />
+            <Button
+              title={`Proposte posizioni${counts.data ? ` (${counts.data.proposals})` : ""}`}
+              icon="map-marker-check"
+              variant={counts.data?.proposals ? "primary" : "secondary"}
+              testID="profile-admin-proposals-button"
+              onPress={() => router.push("/admin/proposals")}
+            />
+            <Button title="Import massivo CSV / Excel" icon="file-upload" variant="secondary" testID="profile-import-button" onPress={() => router.push("/import")} />
+          </>
         ) : null}
+        <Button title="Proponi posizione" icon="map-marker-plus" variant="secondary" testID="profile-propose-button" onPress={() => router.push("/tools/proponi")} />
         <Button
           title="Esci"
           icon="logout"
@@ -78,6 +101,13 @@ export default function Profile() {
           <Text style={s.ver} testID="profile-credit">
             Creato da Salvatore Taurino
           </Text>
+          <Button
+            title="Sostieni l'app con una donazione"
+            icon="heart"
+            testID="profile-donate-button"
+            style={{ alignSelf: "stretch", marginTop: spacing.md }}
+            onPress={() => Linking.openURL(DONATION_URL)}
+          />
         </View>
       </ScrollView>
     </View>

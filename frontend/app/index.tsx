@@ -6,5 +6,5 @@ import { Loading } from "@/src/components/ui";
 export default function Index() {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
-  return <Redirect href={user ? "/(tabs)/mappa" : "/login"} />;
+  return <Redirect href={!user ? "/login" : user.status !== "approved" ? "/pending" : "/(tabs)/mappa"} />;
 }

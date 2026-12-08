@@ -60,7 +60,35 @@ export function fileUrl(path: string) {
   return `${API_URL}/files/${path}`;
 }
 
-export type User = { id: string; name: string; email: string; company: string; is_admin: boolean };
+export type UserStatus = "pending" | "approved" | "rejected";
+export type User = { id: string; name: string; email: string; company: string; is_admin: boolean; status: UserStatus };
+
+export type Proposal = {
+  id: string;
+  kind: "new" | "edit";
+  cabinet_id?: string | null;
+  code: string;
+  type: CabinetType;
+  operator: Operator;
+  address: string;
+  city: string;
+  ring: string;
+  lat: number;
+  lng: number;
+  accuracy_m?: number | null;
+  notes: string;
+  status: UserStatus;
+  photos: string[];
+  original?: { code: string; type: string; operator: string; address: string; city: string; ring: string; lat: number; lng: number } | null;
+  created_by: string;
+  created_by_name: string;
+  created_at: string;
+  reviewed_by_name: string;
+  reviewed_at: string;
+  review_note: string;
+};
+
+export const DONATION_URL = "https://www.paypal.me/SalvatoreTaurino901";
 export type CabinetType = "ROE" | "PFP" | "PFS" | "MUFFOLA" | "PTE" | "ARMADIO";
 export type Operator = "Open Fiber" | "FiberCop" | "Non indicato";
 export type CabStatus = "attivo" | "in_lavorazione" | "guasto" | "pianificato";

@@ -20,7 +20,8 @@ function AuthGate() {
   const first = segments[0] as string | undefined;
   const isPublic = !first || first === "login" || first === "register";
   if (!user && !isPublic) return <Redirect href="/login" />;
-  if (user && (first === "login" || first === "register")) return <Redirect href="/(tabs)/mappa" />;
+  if (user && user.status !== "approved") return first === "pending" ? null : <Redirect href="/pending" />;
+  if (user && (first === "login" || first === "register" || first === "pending")) return <Redirect href="/(tabs)/mappa" />;
   return null;
 }
 

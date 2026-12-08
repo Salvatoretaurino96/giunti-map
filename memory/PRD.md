@@ -43,3 +43,8 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - 2026-12-08: Added BUL Infratel sequence; TIA-598-C verified (12 renamed Acqua→Turchese).
 - 2026-12-08: Credit "Creato da Salvatore Taurino" on login/register footer and Profile app info.
 - 2026-12-08: Foto GPS (/tools/foto-gps, also from cabinet Foto tab): location+camera permission flow, nearest PFS (GET /api/cabinets/nearest) selectable, address via device geocoder or server Nominatim (/api/geocode/reverse, cached), server-side stamp burn-in with Pillow (backend/photo_stamp.py: dark box PFS/anello, indirizzo, lat/lng, data ora, tecnico + COGEPA logo white box) via POST /api/photos/gps; saved to object storage + cabinet photos, then to gallery (expo-media-library legacy, write-only permission).
+
+## Iteration 5 (Dec 2026)
+- Donation button in Profile ("Sostieni l'app con una donazione" -> paypal.me/SalvatoreTaurino901)
+- New-user approval: register -> status pending (403 on data), /pending screen; admins approve/reject in Profile -> Richieste iscrizione. Owner admin: salvatoretaurino1603@blu.it (auto admin on register).
+- Proponi posizione (/tools/proponi): new points or corrections with GPS, photos (max 6), notes; admin review /admin/proposals with map + photos; approve creates/updates cabinet atomically.

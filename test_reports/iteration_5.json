@@ -1,0 +1,40 @@
+{
+  "summary": "Tested user approval flow, admin user/proposal review, the 'Proponi posizione' tool and the donation button, on both backend and frontend. Backend: 15/15 pytest pass (pending gets 403 on stats/cabinets/files/proposals/admin; /auth/me works; admin list/approve/reject; pending-counts; owner email becomes admin+approved; proposals new/edit/409/400/404/422; photo multipart; mine/status filters; isolation between users; not in map before approval; approve new creates cabinet with photos+notes; approve edit updates position/address and appends photos; reject with note; double review gives 400). Frontend (375x667): register goes to /pending, a direct nav to /mappa bounces back, 'Verifica stato' shows a toast while pending and enters /mappa after approval. Proponi form submit shows the proposal under 'Le mie proposte' as DA CONVALIDARE. In Profile (admin) the counts show on the admin buttons and the donate button sits below the credit and opens paypal.me/SalvatoreTaurino901. On /admin/users, approve/reject taps work and the filters work. In /admin/proposals, the review screen shows the map with NUOVA/ATTUALE markers, the 'Prima:' comparison, the distance moved and the photos; approve and reject work and 'Apri scheda punto' works. cabinet-propose-fix-button prefills the fields. Tool 10 shows in Strumenti. A rejected user sees RICHIESTA RIFIUTATA with no refresh button. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/register (OWNER_ADMIN_EMAIL)", "issue": "salvatoretaurino1603@blu.it gets admin and approval on registration without any email ownership check. The owner is NOT registered in the DB yet, so whoever registers that email first becomes admin. The owner should register now, or the server should seed the account or require verification."},
+      {"endpoint": "POST /api/admin/proposals/{id}/approve", "issue": "Not atomic: the code reads status=='pending' and only updates later. Two concurrent approves can both pass the check and insert duplicate cabinets (cabinets.code is checked, not enforced unique). Claim the proposal first with find_one_and_update({id, status:'pending'}, {$set:{status:'approved'}})."},
+      {"endpoint": "DELETE /api/cabinets/{id}", "issue": "A cabinet created from an approved proposal gets created_by=proposer, so the proposing colleague can delete an official, admin-validated cabinet. Business decision; consider setting created_by to the admin or adding a delete restriction."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "admin/proposals list", "issue": "testID admin-proposal-{code} collides when several proposals share a code (e.g. two corrections of the same cabinet, or new+edit). Use p.id in the testID.", "testID": "admin-proposal-{code}", "priority": "low"},
+      {"component": "admin/proposal/[id] Dati table", "issue": "The Operatore row passes undefined as the original value, so an operator change in an edit proposal is never highlighted ('Prima:'), even though the backend 'original' includes operator.", "testID": "proposal-map", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "tools/proponi", "issues": ["The success toast is semi-transparent over the header, so the title 'PROPONI POSIZIONE' shows through the toast text (hard to read)."]},
+      {"screen": "admin/proposal/[id]", "issues": ["The 'ATTUALE' marker label is slightly clipped inside the pin."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_approval_proposals_api.py", "/app/test_reports/pytest/pytest_approval_proposals.xml"],
+  "action_items": [
+    "Secure the owner auto-admin: have salvatoretaurino1603@blu.it register immediately, or seed the account or require verification",
+    "Make proposal approve/reject atomic (claim with find_one_and_update on status pending)",
+    "Optional: use proposal id in the admin-proposal testID; show the operator diff in the review table; make the toast background opaque",
+    "Decide whether proposers should be able to delete cabinets created from their approved proposals"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 1114 lines (>700): split routes into modules (auth/admin, proposals, cabinets, import)",
+    "Run this test file with -n0 (pytest.ini enables xdist; the tests are sequential and share state)"
+  ],
+  "updated_files": ["/app/backend/tests/test_approval_proposals_api.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None left behind. TEST_ users, proposals, cabinets and files were deleted by id after the tests. The owner email salvatoretaurino1603@blu.it was registered temporarily by pytest (password TestOwner123!) and deleted at teardown, so the real owner can still register.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Approval and proposal features are verified. Run: export EXPO_PUBLIC_BACKEND_URL from frontend/.env; pytest tests/test_approval_proposals_api.py -n0. A pending user's JWT stays valid but gets 403 on data endpoints. The DB had 1 pre-existing proposal by E1 that was left untouched."
+}

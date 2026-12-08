@@ -185,6 +185,13 @@ export default function CabinetDetail() {
                   <Icon name="navigation-variant" color={colors.onBrandPrimary} />
                 </View>
               </Pressable>
+              <Button
+                title="Proponi correzione posizione"
+                icon="map-marker-radius"
+                variant="secondary"
+                testID="cabinet-propose-fix-button"
+                onPress={() => router.push({ pathname: "/tools/proponi", params: { cabinetId: cab.id } })}
+              />
               <View style={s.specGrid}>
                 <Spec label="Fibre" value={`${cab.fiber_count}`} />
                 <Spec label="Tubetti" value={`${cab.tubes}`} />

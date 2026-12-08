@@ -36,6 +36,8 @@ JWT_EXPIRE_DAYS = 30
 EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
 APP_NAME = os.environ.get("APP_NAME", "cogepapp-giuntisti")
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+OWNER_ADMIN_EMAIL = "salvatoretaurino1603@blu.it"
+ADMIN_EMAILS.add(OWNER_ADMIN_EMAIL)
 STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
 STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
 storage_key: Optional[str] = None
@@ -70,6 +72,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "ribattiture": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("pfs_code", ASCENDING)], name="pfs_code")],
     "schemes": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "geocode_cache": [IndexModel([("key", ASCENDING)], name="key", unique=True)],
+    "proposals": [IndexModel([("id", ASCENDING)], name="id", unique=True), IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created")],
     "files": [IndexModel([("path", ASCENDING)], name="path", unique=True)],
 }
 
@@ -141,6 +144,7 @@ class PublicUser(BaseModel):
     email: str
     company: str = ""
     is_admin: bool = False
+    status: str = "approved"
 
 
 class TokenOut(BaseModel):
@@ -166,11 +170,17 @@ def make_token(user_id: str) -> str:
 
 
 def to_public(u: dict) -> PublicUser:
-    return PublicUser(id=u["id"], name=u.get("name", ""), email=u["email"], company=u.get("company", ""), is_admin=is_admin(u))
+    return PublicUser(id=u["id"], name=u.get("name", ""), email=u["email"], company=u.get("company", ""), is_admin=is_admin(u),
+                      status=user_status(u))
 
 
 def is_admin(u: dict) -> bool:
     return u.get("role") == "admin" or u.get("email", "").lower() in ADMIN_EMAILS
+
+
+def user_status(u: dict) -> str:
+    # accounts created before the approval flow have no status and stay approved
+    return "approved" if is_admin(u) else u.get("status", "approved")
 
 
 async def user_from_token(token: str) -> dict:
@@ -186,15 +196,25 @@ async def user_from_token(token: str) -> dict:
     return u
 
 
-async def current_user(cred: Optional[HTTPAuthorizationCredentials] = Depends(bearer)) -> dict:
+async def session_user(cred: Optional[HTTPAuthorizationCredentials] = Depends(bearer)) -> dict:
     if cred is None or cred.scheme.lower() != "bearer":
         raise HTTPException(401, "Autenticazione richiesta")
     return await user_from_token(cred.credentials)
 
 
+def require_approved(u: dict) -> dict:
+    if user_status(u) != "approved":
+        raise HTTPException(403, "Account in attesa di approvazione da parte di un amministratore")
+    return u
+
+
+async def current_user(user: dict = Depends(session_user)) -> dict:
+    return require_approved(user)
+
+
 async def admin_user(user: dict = Depends(current_user)) -> dict:
     if not is_admin(user):
-        raise HTTPException(403, "Solo gli amministratori possono importare")
+        raise HTTPException(403, "Operazione riservata agli amministratori")
     return user
 
 
@@ -297,8 +317,10 @@ async def register(body: RegisterIn):
     email = body.email.strip().lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(409, "Email già registrata")
+    admin = email in ADMIN_EMAILS
     u = {"id": str(uuid.uuid4()), "name": body.name.strip(), "email": email, "company": (body.company or "").strip(),
-         "password_hash": await run_in_threadpool(hash_password, body.password), "created_at": now_iso()}
+         "password_hash": await run_in_threadpool(hash_password, body.password), "created_at": now_iso(),
+         "status": "approved" if admin else "pending", **({"role": "admin"} if admin else {})}
     await db.users.insert_one(u)
     return TokenOut(access_token=make_token(u["id"]), user=to_public(u))
 
@@ -313,7 +335,7 @@ async def login(body: LoginIn):
 
 
 @api.get("/auth/me", response_model=PublicUser)
-async def me(user: dict = Depends(current_user)):
+async def me(user: dict = Depends(session_user)):
     return to_public(user)
 
 
@@ -556,7 +578,7 @@ async def get_file(path: str, token: Optional[str] = Query(None),
     tok = cred.credentials if cred else token
     if not tok:
         raise HTTPException(401, "Autenticazione richiesta")
-    await user_from_token(tok)
+    require_approved(await user_from_token(tok))
     rec = await db.files.find_one({"path": path}, {"_id": 0})
     if not rec:
         raise HTTPException(404, "File non trovato")
@@ -738,6 +760,197 @@ async def delete_scheme(sid: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ---------------- Admin: user approvals ----------------
+@api.get("/admin/users")
+async def admin_list_users(status: Literal["pending", "approved", "rejected"] = "pending", user: dict = Depends(admin_user)):
+    flt = {"status": status} if status != "approved" else {"$or": [{"status": "approved"}, {"status": {"$exists": False}}]}
+    rows = await db.users.find(flt, {"_id": 0, "password_hash": 0}).sort("created_at", DESCENDING).to_list(500)
+    return [{**to_public(u).model_dump(), "created_at": u.get("created_at", "")} for u in rows]
+
+
+async def set_user_status(uid: str, status: str, admin: dict) -> dict:
+    u = await db.users.find_one({"id": uid}, {"_id": 0})
+    if not u:
+        raise HTTPException(404, "Utente non trovato")
+    if is_admin(u):
+        raise HTTPException(400, "Non puoi modificare lo stato di un amministratore")
+    await db.users.update_one({"id": uid}, {"$set": {"status": status, "reviewed_by": admin["id"], "reviewed_at": now_iso()}})
+    return {"ok": True, "status": status}
+
+
+@api.post("/admin/users/{uid}/approve")
+async def admin_approve_user(uid: str, user: dict = Depends(admin_user)):
+    return await set_user_status(uid, "approved", user)
+
+
+@api.post("/admin/users/{uid}/reject")
+async def admin_reject_user(uid: str, user: dict = Depends(admin_user)):
+    return await set_user_status(uid, "rejected", user)
+
+
+@api.get("/admin/pending-counts")
+async def admin_pending_counts(user: dict = Depends(admin_user)):
+    return {"users": await db.users.count_documents({"status": "pending"}),
+            "proposals": await db.proposals.count_documents({"status": "pending"})}
+
+
+# ---------------- Position proposals ----------------
+class ProposalIn(BaseModel):
+    kind: Literal["new", "edit"]
+    cabinet_id: Optional[str] = None
+    code: str = Field(min_length=1, max_length=40)
+    type: CabinetType
+    operator: Operator = "Non indicato"
+    address: str = Field(min_length=1, max_length=200)
+    city: str = Field(default="", max_length=80)
+    ring: str = Field(default="", max_length=60)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    accuracy_m: Optional[float] = Field(default=None, ge=0)
+    notes: str = Field(default="", max_length=1000)
+
+
+class Proposal(ProposalIn):
+    id: str
+    status: Literal["pending", "processing", "approved", "rejected"] = "pending"
+    photos: List[str] = []
+    original: Optional[dict] = None
+    created_by: str
+    created_by_name: str
+    created_at: str
+    reviewed_by_name: str = ""
+    reviewed_at: str = ""
+    review_note: str = ""
+
+
+class ReviewIn(BaseModel):
+    note: str = Field(default="", max_length=300)
+
+
+async def get_proposal(pid: str, user: dict) -> dict:
+    p = await db.proposals.find_one({"id": pid}, {"_id": 0})
+    if not p or (p["created_by"] != user["id"] and not is_admin(user)):
+        raise HTTPException(404, "Proposta non trovata")
+    return p
+
+
+@api.post("/proposals", response_model=Proposal, status_code=201)
+async def create_proposal(body: ProposalIn, user: dict = Depends(current_user)):
+    body.code = body.code.strip().upper()
+    original = None
+    if body.kind == "edit":
+        if not body.cabinet_id:
+            raise HTTPException(400, "Indica il punto da correggere")
+        cab = await get_cab_or_404(body.cabinet_id)
+        original = {k: cab.get(k) for k in ("code", "type", "operator", "address", "city", "ring", "lat", "lng")}
+    else:
+        body.cabinet_id = None
+        if await db.cabinets.find_one({"code": body.code}):
+            raise HTTPException(409, "Esiste già un punto con questo codice: proponi una correzione")
+    p = Proposal(**body.model_dump(), id=str(uuid.uuid4()), original=original, created_by=user["id"],
+                 created_by_name=user["name"], created_at=now_iso())
+    await db.proposals.insert_one(p.model_dump())
+    return p
+
+
+@api.post("/proposals/{pid}/photos", response_model=Proposal)
+async def proposal_photo(pid: str, file: UploadFile = File(...), user: dict = Depends(current_user)):
+    p = await get_proposal(pid, user)
+    if p["created_by"] != user["id"] or p["status"] != "pending":
+        raise HTTPException(400, "Puoi aggiungere foto solo alle tue proposte da convalidare")
+    if len(p.get("photos", [])) >= 6:
+        raise HTTPException(400, "Massimo 6 foto per proposta")
+    ctype = file.content_type or "image/jpeg"
+    if ctype not in ALLOWED_IMG:
+        raise HTTPException(400, "Formato immagine non supportato")
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "Immagine troppo grande (max 10MB)")
+    path = f"{APP_NAME}/uploads/{user['id']}/prop-{uuid.uuid4()}.{ALLOWED_IMG[ctype]}"
+    try:
+        res = await run_in_threadpool(put_object, path, data, ctype)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("proposal upload failed: %s", exc)
+        raise HTTPException(502, "Caricamento foto non riuscito")
+    stored = res.get("path", path)
+    await db.files.insert_one({"path": stored, "owner_id": user["id"], "proposal_id": pid, "content_type": ctype,
+                               "original_name": file.filename, "created_at": now_iso()})
+    await db.proposals.update_one({"id": pid}, {"$push": {"photos": stored}})
+    return Proposal(**await get_proposal(pid, user))
+
+
+@api.get("/proposals", response_model=List[Proposal])
+async def list_proposals(status: Optional[Literal["pending", "approved", "rejected"]] = None, mine: bool = False,
+                         user: dict = Depends(current_user)):
+    flt: dict = {}
+    if status:
+        flt["status"] = status
+    if mine or not is_admin(user):
+        flt["created_by"] = user["id"]
+    return [Proposal(**p) for p in await db.proposals.find(flt, {"_id": 0}).sort("created_at", DESCENDING).to_list(300)]
+
+
+@api.get("/proposals/{pid}", response_model=Proposal)
+async def read_proposal(pid: str, user: dict = Depends(current_user)):
+    return Proposal(**await get_proposal(pid, user))
+
+
+@api.post("/admin/proposals/{pid}/approve", response_model=Proposal)
+async def approve_proposal(pid: str, body: ReviewIn, user: dict = Depends(admin_user)):
+    await get_proposal(pid, user)
+    # claim atomically so two concurrent approvals cannot create duplicates
+    p = await db.proposals.find_one_and_update({"id": pid, "status": "pending"}, {"$set": {"status": "processing"}}, projection={"_id": 0})
+    if not p:
+        raise HTTPException(400, "Proposta già esaminata")
+    try:
+        return await apply_proposal(p, body, user)
+    except Exception:
+        await db.proposals.update_one({"id": pid, "status": "processing"}, {"$set": {"status": "pending"}})
+        raise
+
+
+async def apply_proposal(p: dict, body: ReviewIn, user: dict) -> "Proposal":
+    pid = p["id"]
+    t = now_iso()
+    fields = {k: p[k] for k in ("code", "type", "operator", "address", "city", "ring", "lat", "lng")}
+    note = f"[Proposta di {p['created_by_name']}] {p['notes']}".strip() if p.get("notes") else ""
+    if p["kind"] == "new":
+        if await db.cabinets.find_one({"code": p["code"]}):
+            raise HTTPException(409, "Nel frattempo è stato creato un punto con questo codice")
+        cab = Cabinet(**CabinetIn(**fields, notes=note[:1000], source="Proposta").model_dump(), id=str(uuid.uuid4()),
+                      photos=p.get("photos", []), created_by=user["id"], created_by_name=f"{p['created_by_name']} (validato da {user['name']})",
+                      created_at=t, updated_at=t)
+        await db.cabinets.insert_one(cab.model_dump())
+        cid = cab.id
+    else:
+        cab = await db.cabinets.find_one({"id": p["cabinet_id"]}, {"_id": 0})
+        if not cab:
+            raise HTTPException(404, "Il punto da correggere non esiste più")
+        other = await db.cabinets.find_one({"code": p["code"], "id": {"$ne": cab["id"]}})
+        if other:
+            raise HTTPException(409, "Il nuovo codice è già usato da un altro punto")
+        upd = {**fields, "updated_at": t}
+        if note:
+            upd["notes"] = "\n".join(x for x in [cab.get("notes", ""), note] if x)[-1000:]
+        await db.cabinets.update_one({"id": cab["id"]}, {"$set": upd, "$push": {"photos": {"$each": p.get("photos", [])}}})
+        cid = cab["id"]
+    await db.files.update_many({"proposal_id": pid}, {"$set": {"cabinet_id": cid}})
+    await db.proposals.update_one({"id": pid}, {"$set": {"status": "approved", "cabinet_id": cid, "reviewed_by_name": user["name"],
+                                                         "reviewed_at": t, "review_note": body.note}})
+    return Proposal(**await get_proposal(pid, user))
+
+
+@api.post("/admin/proposals/{pid}/reject", response_model=Proposal)
+async def reject_proposal(pid: str, body: ReviewIn, user: dict = Depends(admin_user)):
+    p = await get_proposal(pid, user)
+    if p["status"] != "pending":
+        raise HTTPException(400, "Proposta già esaminata")
+    await db.proposals.update_one({"id": pid}, {"$set": {"status": "rejected", "reviewed_by_name": user["name"],
+                                                         "reviewed_at": now_iso(), "review_note": body.note}})
+    return Proposal(**await get_proposal(pid, user))
+
 # ---------------- Bulk import (admin) ----------------
 class ImportConfig(BaseModel):
     mapping: dict
@@ -893,6 +1106,7 @@ async def startup():
     # imports interrupted by a restart can never finish: release them so they can be retried
     await db.import_jobs.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Import interrotto dal riavvio del server: riprova"}})
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    await db.users.update_one({"email": OWNER_ADMIN_EMAIL}, {"$set": {"role": "admin", "status": "approved"}})
     try:
         await seed()
     except Exception as exc:
