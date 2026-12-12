@@ -54,6 +54,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("code", ASCENDING)], name="code_unique", unique=True),
         IndexModel([("lat", ASCENDING), ("lng", ASCENDING)], name="latlng"),
+        IndexModel([("type", ASCENDING), ("lat", ASCENDING), ("lng", ASCENDING)], name="type_latlng"),
         IndexModel([("region", ASCENDING)], name="region"),
         IndexModel([("ring", ASCENDING)], name="ring"),
         IndexModel([("type", ASCENDING)], name="type"),

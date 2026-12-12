@@ -16,6 +16,14 @@ import { usesNativeTabs } from "@/src/navigation";
 import { useCabinet, useMapData } from "@/src/queries";
 import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
+// one-tap network filters (FiberCop CRO/CNO, Open Fiber POP/PCN); tap again to show all
+const QUICK_TYPES: [CabinetType, string][] = [
+  ["CRO", "FiberCop"],
+  ["CNO", "FiberCop"],
+  ["POP", "Open Fiber"],
+  ["PCN", "Open Fiber"],
+];
+
 export default function MapScreen() {
   const s = useStyles();
   const insets = useSafeAreaInsets();
@@ -71,8 +79,19 @@ export default function MapScreen() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={s.chipsWrap}>
           <Chip label="Tutti" selected={type === ""} onPress={() => setType("")} testID="map-filter-all" />
-          {CABINET_TYPES.map((t) => (
-            <Chip key={t} label={t} selected={type === t} dotColor={TYPE_COLOR[t]} onPress={() => setType(t)} testID={`map-filter-${t.toLowerCase()}`} />
+          {QUICK_TYPES.map(([t, op]) => (
+            <Chip
+              key={t}
+              label={`${t} · ${op}`}
+              selected={type === t}
+              dotColor={TYPE_COLOR[t]}
+              onPress={() => setType(type === t ? "" : t)}
+              testID={`map-filter-${t.toLowerCase()}`}
+            />
+          ))}
+          <View style={s.chipSep} />
+          {CABINET_TYPES.filter((t) => !QUICK_TYPES.some(([q]) => q === t)).map((t) => (
+            <Chip key={t} label={t} selected={type === t} dotColor={TYPE_COLOR[t]} onPress={() => setType(type === t ? "" : t)} testID={`map-filter-${t.toLowerCase()}`} />
           ))}
         </ScrollView>
       </View>
@@ -165,6 +184,7 @@ const useStyles = makeStyles((c) => ({
   count: { fontFamily: fonts.regular, fontSize: 12, color: c.onSurfaceTertiary },
   chipsWrap: { flexGrow: 0, height: 56 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, alignItems: "center" },
+  chipSep: { width: 1, height: 24, backgroundColor: c.border },
   bottom: { position: "absolute", left: spacing.lg, right: spacing.lg, gap: spacing.md },
   fabRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: spacing.md },
   fab: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
