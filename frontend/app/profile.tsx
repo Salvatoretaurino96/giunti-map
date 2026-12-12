@@ -99,7 +99,7 @@ export default function Profile() {
         <View style={s.info} testID="profile-app-info">
           <Text style={s.infoTitle}>COGEPAPP GIUNTISTI · v1.0</Text>
           <Text style={s.ver} testID="profile-credit">
-            Creato da Salvatore Taurino
+            Creato e riservato da Salvatore Taurino e Zazzà per i colleghi dipendenti di Cogepa SPA
           </Text>
           <Button
             title="Sostieni l'app con una donazione"

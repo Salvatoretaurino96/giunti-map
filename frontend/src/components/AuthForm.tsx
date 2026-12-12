@@ -22,7 +22,7 @@ export default function AuthShell({ title, subtitle, children }: { title: string
           <Text style={s.sub}>{subtitle}</Text>
           <View style={{ gap: spacing.lg, marginTop: spacing.xl }}>{children}</View>
           <Text style={s.credit} testID="auth-credit">
-            Creato da Salvatore Taurino
+            Creato e riservato da Salvatore Taurino e Zazzà per i colleghi dipendenti di Cogepa SPA
           </Text>
         </Animated.View>
       </KeyboardAwareScrollView>
