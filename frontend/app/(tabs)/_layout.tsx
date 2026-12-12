@@ -17,7 +17,11 @@ export default function TabsLayout() {
       <NativeTabs tintColor={colors.brandPrimary}>
         <NativeTabs.Trigger name="mappa">
           <NativeTabs.Trigger.Icon sf="map.fill" />
-          <NativeTabs.Trigger.Label>Mappa</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>FiberCop</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="openfiber">
+          <NativeTabs.Trigger.Icon sf="map" />
+          <NativeTabs.Trigger.Label>Open Fiber</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="armadi">
           <NativeTabs.Trigger.Icon sf="server.rack" />
@@ -56,7 +60,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.surface },
       }}
     >
-      <Tabs.Screen name="mappa" options={{ title: "Mappa", tabBarIcon: icon("map-marker-radius"), tabBarButtonTestID: "tab-mappa" }} />
+      <Tabs.Screen name="mappa" options={{ title: "FiberCop", tabBarIcon: icon("map-marker-radius"), tabBarButtonTestID: "tab-mappa" }} />
+      <Tabs.Screen name="openfiber" options={{ title: "Open Fiber", tabBarIcon: icon("map-marker-radius-outline"), tabBarButtonTestID: "tab-openfiber" }} />
       <Tabs.Screen name="armadi" options={{ title: "Armadi", tabBarIcon: icon("server-network"), tabBarButtonTestID: "tab-armadi" }} />
       <Tabs.Screen name="registro" options={{ title: "Registro", tabBarIcon: icon("clipboard-list"), tabBarButtonTestID: "tab-registro" }} />
       <Tabs.Screen name="calcolatore" options={{ title: "Strumenti", tabBarIcon: icon("toolbox"), tabBarButtonTestID: "tab-calcolatore" }} />

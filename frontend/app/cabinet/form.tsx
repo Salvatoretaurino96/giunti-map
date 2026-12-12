@@ -16,7 +16,7 @@ import { useCabinet } from "@/src/queries";
 import { fonts, makeStyles, spacing, useTheme } from "@/src/theme";
 
 export default function CabinetForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, operator: opParam } = useLocalSearchParams<{ id?: string; operator?: Operator }>();
   const s = useStyles();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -26,7 +26,7 @@ export default function CabinetForm() {
 
   const [code, setCode] = useState("");
   const [type, setType] = useState<CabinetType>("ROE");
-  const [operator, setOperator] = useState<Operator>("Open Fiber");
+  const [operator, setOperator] = useState<Operator>(opParam ?? "Open Fiber");
   const [status, setStatus] = useState<CabStatus>("attivo");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");

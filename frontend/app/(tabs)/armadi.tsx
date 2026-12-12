@@ -4,7 +4,8 @@ import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "reac
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Cabinet, CABINET_TYPES, CabinetType, TYPE_COLOR } from "@/src/api";
+import { Cabinet, CabinetType, TYPE_COLOR } from "@/src/api";
+import { Network, NETWORK_TYPES } from "@/src/components/NetworkMap";
 import AuthImage from "@/src/components/AuthImage";
 import { Button, Chip, Icon, IconButton, Loading, StateView, StatusBadge } from "@/src/components/ui";
 import { usesNativeTabs } from "@/src/navigation";
@@ -20,12 +21,14 @@ export default function CabinetsScreen() {
   const [q, setQ] = useState("");
   const [dq, setDq] = useState("");
   const [type, setType] = useState<CabinetType | "">("");
+  const [network, setNetwork] = useState<Network>("FiberCop");
+  const types = [...NETWORK_TYPES[network].quick, ...NETWORK_TYPES[network].other];
   useEffect(() => {
     const t = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
   const { user } = useAuth();
-  const { data: pages, isLoading, isError, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useCabinetPages({ type: type || undefined, q: dq || undefined });
+  const { data: pages, isLoading, isError, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useCabinetPages({ type: type || undefined, q: dq || undefined, operator: network });
   const data = pages?.pages.flat();
 
   const renderItem = ({ item, index }: { item: Cabinet; index: number }) => (
@@ -62,7 +65,7 @@ export default function CabinetsScreen() {
           <Text style={s.title}>ARMADI</Text>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             {user?.is_admin ? <IconButton icon="file-upload" testID="cabinets-import-button" filled onPress={() => router.push("/import")} /> : null}
-            <IconButton icon="plus" testID="cabinets-add-button" filled onPress={() => router.push("/cabinet/form")} />
+            <IconButton icon="plus" testID="cabinets-add-button" filled onPress={() => router.push({ pathname: "/cabinet/form", params: { operator: network } })} />
           </View>
         </View>
         <View style={s.search}>
@@ -79,10 +82,25 @@ export default function CabinetsScreen() {
           />
           {q ? <IconButton icon="close" testID="cabinets-search-clear" onPress={() => setQ("")} /> : null}
         </View>
+        <View style={s.netRow}>
+          {(["FiberCop", "Open Fiber"] as Network[]).map((n) => (
+            <Pressable
+              key={n}
+              onPress={() => {
+                setNetwork(n);
+                setType("");
+              }}
+              style={[s.netBtn, network === n && { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary }]}
+              testID={`cabinets-network-${n === "FiberCop" ? "fibercop" : "openfiber"}`}
+            >
+              <Text style={[s.netTxt, network === n && { color: colors.onBrandPrimary }]}>{n}</Text>
+            </Pressable>
+          ))}
+        </View>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          data={["", ...CABINET_TYPES] as (CabinetType | "")[]}
+          data={["", ...types] as (CabinetType | "")[]}
           keyExtractor={(i) => i || "all"}
           style={s.chipsWrap}
           contentContainerStyle={s.chips}
@@ -156,6 +174,9 @@ const useStyles = makeStyles((c) => ({
     minHeight: 48,
     gap: spacing.sm,
   },
+  netRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md, paddingHorizontal: spacing.lg },
+  netBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
+  netTxt: { fontFamily: fonts.semibold, fontSize: 14, color: c.onSurface },
   searchInput: { flex: 1, color: c.onSurface, fontFamily: fonts.regular, fontSize: 15, paddingVertical: spacing.sm },
   chipsWrap: { flexGrow: 0, height: 56 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, alignItems: "center" },

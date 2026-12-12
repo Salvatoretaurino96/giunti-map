@@ -19,7 +19,7 @@ import { fonts, makeStyles, radius, spacing, useTheme } from "@/src/theme";
 import { uploadForm } from "@/src/utils/upload";
 
 type Pic = { uri: string; name: string; mimeType: string };
-const EMPTY = { code: "", type: "PFS" as CabinetType, operator: "Non indicato" as Operator, address: "", city: "", ring: "", lat: "", lng: "", notes: "" };
+const EMPTY = { code: "", type: "PFS" as CabinetType, operator: "FiberCop" as Operator, address: "", city: "", ring: "", lat: "", lng: "", notes: "" };
 
 export default function ProponiPosizione() {
   const { cabinetId } = useLocalSearchParams<{ cabinetId?: string }>();

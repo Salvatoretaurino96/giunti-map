@@ -1,0 +1,37 @@
+{
+  "summary": "Retest after iteration 8. Backend pytest: 23/23 pass (16 regression tests from iter8 plus 7 new tests for iter9). Login and register screens on 375x667 show only the COGEPA logo (auth-logo-image), auth-roles exactly 'GIUNTISTI-IMPIANTISTI', the form and auth-credit. There is no 'ACCEDI AL CAMPO' or 'NUOVO GIUNTISTA' title and no subtitle. Demo login works and redirects to /mappa. Map: map-network-fibercop and map-network-openfiber are visible (each 167x44) on both maps. Tapping them switches between /mappa (MAPPA FIBERCOP) and /openfiber (MAPPA OPEN FIBER), and back. Zoomed on NA_01/16E13, the count shows '1 punto in quest’area'. Armadi: the network buttons now sit at x=16 with side padding. cabinets-add-button opens /cabinet/form?operator=FiberCop or ?operator=Open+Fiber with that chip preselected. The operator chips in the form are only FiberCop and Open Fiber. Data: no 'Bari' city with province 'Napoli (NA)' (0). NA_01/05E42 = Volla. 01105A/207 = Aosta. MSAGA and LTAIA are no longer 'In Lunigiana' / 'Di Latina', but their city is now empty. Non-CRO addresses are 'Indirizzo non indicato'. City-vs-province mismatch spot-check: 702 Open Fiber PFS still have a city that is another province's capital (down from about 6.2k), e.g. L938_CNO5 'Brescia' in province 'Bergamo (BG)', ring VILLA D'OGNA (BG); CE_15/01E41 'Napoli' in 'Caserta (CE)'. A second check found 716 points labelled with a big city (Roma, Napoli, Bari, Firenze, Genova, Brescia, Torino, Prato) that are more than 25 km from it. No page errors. No deprecated Expo packages.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "data / scripts/fix_cities.py", "issue": "702 Open Fiber PFS still have a city that contradicts their province (top pairs: Napoli/Caserta 110, Prato/Firenze 93, Firenze/Arezzo 34, Brescia/Bergamo 32, Bari/Foggia 29, Roma/Latina 29, Bari/Caserta 29). RCA: fix_cities.py line 86 only rechecks a city when `near` (CRO within 10 km) is non-empty. Points with no CRO within 10 km keep their wrong city. The province field is never compared with the city."},
+      {"endpoint": "data", "issue": "38,289 cabinets have an empty city (PFS 29,788, CNO 6,638, POP 1,829). 17,113 of those PFS have a ring like \"VILLA D'OGNA (BG)\" that already names the comune and could fill the city. MSAGA and LTAIA now have an empty city, province and region."},
+      {"endpoint": "data", "issue": "86 FiberCop CRO addresses still read 'X (indirizzo non indicato)', e.g. SENIITA002L 'Senigallia (indirizzo non indicato)'. The address normalisation loop skips type CRO (line 81 `type: {$ne: CRO}`)."},
+      {"endpoint": "data", "issue": "The province format is inconsistent: 110k docs use a plain name ('Napoli', from the CRO reference) and 99k use one with the code ('Napoli (NA)'). The same point set mixes both, e.g. NA_01/05E42 has 'Napoli' and NA_01/16E13 has 'Napoli (NA)'."},
+      {"endpoint": "data", "issue": "AGAFA city is 'Lampedusa E Linosa' (capital E; should be 'Lampedusa e Linosa'), and its province and region are empty. 65 POP/PCN have no region. Some CRO reference cities are also wrong, e.g. POMEITA0023 labelled 'Roma' at more than 25 km away (Pomezia), so errors spread to points near them."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Login/Register", "issues": ["auth-credit text ('Creato e riservato da Salvatore Taurino e Zazzà...') is still shown below the form. The user asked to 'delete everything' except the logo and 'GIUNTISTI-IMPIANTISTI'. Confirm whether the credit, which came from an earlier user request, should stay."]},
+      {"screen": "Cabinet form", "issues": ["The type chips list every type (ROE preselected, PFS shown) whatever the preselected operator. Consider filtering them with NETWORK_TYPES[operator]."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter8_networks_cities.py", "/app/backend/tests/test_iter9_cities_auth.py", "/app/backend/tests/data_check_iter9.py", "/app/backend/tests/data_check_iter9_b.py", "/app/backend/tests/data_check_iter9_c.py", "/app/test_reports/pytest/pytest_iter9.xml"],
+  "action_items": [
+    "fix_cities.py: when the city equals another province's capital (or no CRO is within 10 km), clear it or re-derive it instead of keeping it. For PFS, use the ring 'COMUNE (XX)' as the city when it is available (this also fills 17k empty cities).",
+    "fix_cities.py: also normalise CRO addresses that end in '(indirizzo non indicato)' (86 left).",
+    "Normalise the province format (either always 'Napoli (NA)' or always 'Napoli').",
+    "Optional: fix 'Lampedusa E Linosa' capitalisation and the missing region on 65 POP/PCN. Confirm with the user whether auth-credit stays on the login screen."
+  ],
+  "critical_code_review_comments": ["fix_cities.py line 86: `(near and norm(city) not in ...)` skips any point that has no CRO reference within 10 km, so wrong cities stay in sparse areas.", "fix_cities.py line 81 skips CRO when normalising addresses."],
+  "updated_files": ["/app/backend/tests/test_iter9_cities_auth.py", "/app/backend/tests/data_check_iter9.py", "/app/backend/tests/data_check_iter9_b.py", "/app/backend/tests/data_check_iter9_c.py"],
+  "success_rate": {"backend": "100% (23/23 API tests); data quality: 702 PFS city/province mismatches remain", "frontend": "100% of requested UI flows"},
+  "seed_data_creation": "None. Data checks were read-only Mongo queries.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use env EXPO_PUBLIC_BACKEND_URL and pytest -n 0. For data audits, run python tests/data_check_iter9*.py (read-only); the province-capital mismatch count was 702. To select a map point on web, take the content_frame of the visible iframe and call map.setView([40.872508,14.333861],19); the count then shows '1 punto'.",
+  "rca_of_issue": "The remaining city/province mismatches come from fix_cities.py: the check runs only when a CRO exists within CHECK_KM=10 km. Mountain and rural PFS (e.g. Valle Seriana, Lunigiana, Casentino) have no CRO nearby, so their bad imported city stays. Fix: also validate the city against the province field, or use the ring 'COMUNE (XX)' as the source."
+}

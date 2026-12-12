@@ -58,3 +58,6 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - Reverse geocode fallback to nearest known point address.
 
 ## Iteration 8: Open Fiber POP/PCN import (scripts/import_openfiber_pop.py): 6,214 imported (6,111 POP, 103 PCN), 3 duplicates discarded. New types POP/PCN.
+
+## Iteration 9: two separate maps (tabs FiberCop /mappa and Open Fiber /openfiber + switch on map), Armadi network switch, operator filter on map/nearest/list; backup PFS -> Open Fiber; city clean-up scripts/fix_cities.py (CRO comuni as reference); login shows only COGEPA logo + GIUNTISTI-IMPIANTISTI + form + credit.
+- pass2 (scripts/fix_cities_pass2.py): PFS city from ring, incoherent cities cleared, province names uniform.

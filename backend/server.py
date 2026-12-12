@@ -55,6 +55,7 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("code", ASCENDING)], name="code_unique", unique=True),
         IndexModel([("lat", ASCENDING), ("lng", ASCENDING)], name="latlng"),
         IndexModel([("type", ASCENDING), ("lat", ASCENDING), ("lng", ASCENDING)], name="type_latlng"),
+        IndexModel([("operator", ASCENDING), ("lat", ASCENDING), ("lng", ASCENDING)], name="operator_latlng"),
         IndexModel([("region", ASCENDING)], name="region"),
         IndexModel([("ring", ASCENDING)], name="ring"),
         IndexModel([("type", ASCENDING)], name="type"),
@@ -387,12 +388,14 @@ def haversine_m(lat1, lng1, lat2, lng2) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-async def nearest_points(lat: float, lng: float, type: Optional[str], limit: int) -> list:
+async def nearest_points(lat: float, lng: float, type: Optional[str], limit: int, operator: Optional[str] = None) -> list:
     for d in (0.005, 0.02, 0.08, 0.3, 1.0):
         flt: dict = {"lat": {"$gte": lat - d, "$lte": lat + d}, "lng": {"$gte": lng - d * 1.4, "$lte": lng + d * 1.4}}
         if type:
             flt["type"] = type
-        docs = await db.cabinets.find(flt, {"_id": 0, "id": 1, "code": 1, "type": 1, "ring": 1, "lat": 1, "lng": 1, "address": 1}).limit(3000).to_list(3000)
+        if operator:
+            flt["operator"] = operator
+        docs = await db.cabinets.find(flt, {"_id": 0, "id": 1, "code": 1, "type": 1, "ring": 1, "lat": 1, "lng": 1, "address": 1, "operator": 1}).limit(3000).to_list(3000)
         if len(docs) >= limit or d == 1.0:
             for x in docs:
                 x["distance_m"] = round(haversine_m(lat, lng, x["lat"], x["lng"]))
@@ -403,8 +406,8 @@ async def nearest_points(lat: float, lng: float, type: Optional[str], limit: int
 
 @api.get("/cabinets/nearest")
 async def cabinets_nearest(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), type: Optional[str] = "PFS",
-                           limit: int = Query(5, ge=1, le=20), user: dict = Depends(current_user)):
-    return await nearest_points(lat, lng, type or None, limit)
+                           limit: int = Query(5, ge=1, le=20), operator: Optional[str] = None, user: dict = Depends(current_user)):
+    return await nearest_points(lat, lng, type or None, limit, operator or None)
 
 
 @api.get("/geocode/reverse")
@@ -485,17 +488,19 @@ MAP_POINT_LIMIT = 400
 
 @api.get("/cabinets/map")
 async def cabinets_map(min_lat: float, max_lat: float, min_lng: float, max_lng: float, type: Optional[str] = None,
-                       ring: Optional[str] = None, user: dict = Depends(current_user)):
+                       ring: Optional[str] = None, operator: Optional[str] = None, user: dict = Depends(current_user)):
     flt: dict = {"lat": {"$gte": min_lat, "$lte": max_lat}, "lng": {"$gte": min_lng, "$lte": max_lng}}
     if type:
         flt["type"] = type
+    if operator:
+        flt["operator"] = operator
     if ring:
         flt["ring"] = ring
     total = await db.cabinets.count_documents(flt)
     if total <= MAP_POINT_LIMIT:
         pts = await db.cabinets.find(flt, {"_id": 0, "id": 1, "lat": 1, "lng": 1, "type": 1, "code": 1}).to_list(MAP_POINT_LIMIT)
         return {"total": total, "points": pts, "clusters": []}
-    cell = max(max_lat - min_lat, max_lng - min_lng) / 8
+    cell = max(max_lat - min_lat, max_lng - min_lng, 1e-4) / 8
     pipeline = [
         {"$match": flt},
         {"$group": {"_id": {"a": {"$floor": {"$divide": ["$lat", cell]}}, "b": {"$floor": {"$divide": ["$lng", cell]}}},

@@ -21,7 +21,7 @@ export function useCabinets(params: { type?: string; q?: string; ring?: string; 
   });
 }
 
-export function useCabinetPages(params: { type?: string; q?: string }) {
+export function useCabinetPages(params: { type?: string; q?: string; operator?: string }) {
   return useInfiniteQuery({
     queryKey: ["cabinets", "pages", params],
     initialPageParam: 0,
@@ -36,7 +36,7 @@ export type MapData = {
   clusters: { lat: number; lng: number; count: number }[];
 };
 
-export function useMapData(bounds: MapBounds | null, type?: string) {
+export function useMapData(bounds: MapBounds | null, type?: string, operator?: string) {
   const b = bounds
     ? {
         min_lat: bounds.min_lat.toFixed(4),
@@ -46,8 +46,8 @@ export function useMapData(bounds: MapBounds | null, type?: string) {
       }
     : null;
   return useQuery({
-    queryKey: ["cabinets", "map", b, type],
-    queryFn: () => api<MapData>(`/cabinets/map${qs({ ...b!, type })}`),
+    queryKey: ["cabinets", "map", b, type, operator],
+    queryFn: () => api<MapData>(`/cabinets/map${qs({ ...b!, type, operator })}`),
     enabled: !!b,
     placeholderData: keepPreviousData,
   });

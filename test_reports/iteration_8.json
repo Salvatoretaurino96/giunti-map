@@ -1,0 +1,51 @@
+{
+  "summary": "Tested the separate FiberCop / Open Fiber networks, the city clean-up and the auth roles text. Backend pytest: 16/16 pass. /api/cabinets/map, /api/cabinets/nearest and /api/cabinets with operator=FiberCop|Open Fiber return only that operator. Equal bounds return 200 for all operators. FiberCop + PFS returns 0. Naples bbox totals: all=5587, FiberCop=2689, Open Fiber=2898. UI on a 375x667 viewport: the tabs work. tab-mappa shows 'MAPPA FIBERCOP' with chips all/cro/cno/roe/pte/muffola/armadio/pfs/pfp. tab-openfiber shows 'MAPPA OPEN FIBER' with chips all/pop/pcn/pfs/pfp/pte/roe/muffola/armadio. Initial counts differ (85.107 vs 96.930). Zoomed on Volla: the FiberCop map has 0 points; the Open Fiber map has 1 marker, NA_01/16E13, and its preview card says 'Punto Flessibilità Secondario · Open Fiber'. At AGRIITA005S, the FiberCop map preview card shows 'FiberCop'. The FAB on each map opens /cabinet/form with the matching operator preselected. Armadi: default network is FiberCop. 'NA_01' gives no results on FiberCop and 50 on Open Fiber; 'AGRIITA005S' gives 1 on FiberCop and none on Open Fiber. Type chips change per network, and switching network resets the type. Login and register both show auth-roles 'GIUNTISTI · IMPIANTISTI · GIUNTISTI-IMPIANTISTI' and auth-credit. Data: no city contains a digit or underscore. CSEYB = Acri/Calabria. NA_01/16E13 = Open Fiber/Volla. The PFS operator 'Non indicato' count is 0. Data problems remain, though: about 6.2k Open Fiber PFS have a city that contradicts their own province (e.g. city 'Bari' with province 'Napoli (NA)'). Many FiberCop CNO have a TIM-area city that does not match their coordinates (e.g. 01105A/207 'Torino' at Aosta coordinates). fix_cities.py also has a NameError bug. No console or page errors. No deprecated Expo packages.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "DATA cabinets.city (PFS, Open Fiber)", "issue": "6,207 PFS have a city that is a different province's capital than their own province field. Top cases: ('Bari', 'Napoli (NA)') 256, ('Bergamo', 'Milano (MI)') 146, ('Prato', 'Firenze (FI)') 142, ('Roma', 'Latina (LT)') 122, ('Genova', 'Firenze (FI)') 109. Examples: NA_01/05E42 (40.867, 14.343) city=Bari; PI_01/01W21 (Pisa) city=Genova; EN_02/01W41 (Enna) city=Palermo. These show in the UI as e.g. 'NA_01/01E12 ... Bari (indirizzo non indicato), Bari' in Armadi search. fix_cities.py only re-checks PFS whose city is empty or contains a digit or underscore, so wrong but clean-looking names were kept.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "DATA cabinets.city (CNO, FiberCop)", "issue": "About 6.2k CNO are more than 40 km from the median of their city. The city looks like the TIM area or central office, not the comune. Examples: 01105A/207 'Torino' at 45.72, 7.32 (Aosta); 09102O/32 'Palermo' at 38.146, 15.015 (Messina province); 00607I/804 'Roma' at 41.458, 12.656. fix_cities.py uses CRO and CNO as the reference set for 'nearest comune', so wrong CNO cities can spread to POP/PCN/PFS. Only 25 CRO are outliers, so CRO is a safer reference."},
+      {"endpoint": "DATA POP/PCN cities", "issue": "Some city names are truncated or still carry a prefix, with an empty region: LTAIA 'Di Latina', MSAGA 'In Lunigiana', AGAFA 'Ag Lampedusa E Linosa'. 24,734 points still have an empty city (24,690 PFS, 39 POP, 5 PCN)."},
+      {"endpoint": "scripts/fix_cities.py", "issue": "`if __name__ == '__main__': sys.exit(main())` (line 104) comes before `def unify_spellings()` (line 108). Running the script as a script fails with NameError at the end of main(). The bulk writes are done before that point, but unify_spellings never runs. Move the __main__ block to the end of the file. The script was not run during testing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Armadi network toggle", "issue": "netRow has no horizontal padding, so the FiberCop and Open Fiber buttons touch both screen edges (x=0, width 183.5 each at 375 px). The search bar and chips above and below use a 16 px inset. Add paddingHorizontal: spacing.lg to netRow. Reference: app/(tabs)/armadi.tsx:177", "testID": "cabinets-network-fibercop", "priority": "MEDIUM"},
+      {"component": "Armadi + button", "issue": "cabinets-add-button pushes /cabinet/form without the operator param. The form then defaults to 'Open Fiber' even when the FiberCop network is selected. Pass params: { operator: network }. Reference: app/(tabs)/armadi.tsx:68, app/cabinet/form.tsx:29", "testID": "cabinets-add-button", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Create cabinet with operator 'Non indicato'", "issue": "The form still offers 'Non indicato'. Both maps and both Armadi lists filter strictly by FiberCop or Open Fiber, so a point saved as 'Non indicato' is never visible anywhere. Remove the option, or show these points on both maps.", "affected_testIDs": ["cabinet-form-operator-non-indicato"]}
+    ],
+    "design_issues": [
+      {"screen": "Map (both)", "issues": ["Count text says '1 punti in quest’area'. It should be singular, '1 punto'.", "The FiberCop map shows PFS and PFP chips, but all PFS (104,705) are Open Fiber, so FiberCop + PFS always shows 0 points. Consider hiding PFS on FiberCop."]},
+      {"screen": "Map preview card / Armadi list", "issue_note": "", "issues": ["The city is shown twice: 'Volla (indirizzo non indicato), Volla' and 'Segrate (indirizzo non indicato), Segrate'. The address placeholder already contains the city."]},
+      {"screen": "Login/Register", "issues": ["The auth-roles line is 355 px wide on a 375 px screen (12 px font, letter-spacing 1.5), almost edge to edge. On 320 px devices it will wrap awkwardly. 'GIUNTISTI' also repeats right under the brand 'GIUNTISTI'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter8_networks_cities.py", "/app/test_reports/pytest/pytest_iter8.xml"],
+  "action_items": [
+    "HIGH: Fix PFS cities that contradict their own province (about 6.2k, e.g. city Bari with province Napoli (NA) in ring NA_01). Re-derive the city from coordinates using only the FiberCop CRO reference, or from a comuni boundary dataset. At minimum, reject a candidate city whose province differs from the point's province field. Update the 'X (indirizzo non indicato)' address placeholders to match.",
+    "Fix FiberCop CNO cities that are TIM area names, not comuni (e.g. 01105A/207 'Torino' at Aosta). Stop using CNO as the reference in fix_cities.py.",
+    "Fix truncated POP/PCN cities (LTAIA 'Di Latina', MSAGA 'In Lunigiana', AGAFA 'Ag Lampedusa E Linosa') and fill the missing region.",
+    "fix_cities.py: move the `if __name__ == '__main__'` block below unify_spellings (it currently raises NameError).",
+    "armadi.tsx: add paddingHorizontal: spacing.lg to netRow. Pass operator: network to the cabinets-add-button route.",
+    "Decide how 'Non indicato' cabinets are handled. They are currently invisible on both networks.",
+    "Minor: use singular '1 punto' in the map count. Avoid repeating the city in address lines."
+  ],
+  "critical_code_review_comments": [
+    "foto-gps.tsx:81 calls /cabinets/nearest?type=PFS without operator. This works only because every PFS is Open Fiber today. Pass the network explicitly if Foto GPS is meant to be network-aware.",
+    "Both map tabs stay mounted on web, so there are two Leaflet iframes and two /cabinets/map queries. This is acceptable, but doubles the load on first view.",
+    "list_cabinets builds a regex $or over code/address/city/ring with no index. Searches across about 210k documents are full scans. They are fast enough now (under 1 s), but watch this.",
+    "In reverse_geocode, the nearest-point fallback is not operator-scoped. The address can come from the other network's point. Minor."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter8_networks_cities.py"],
+  "success_rate": {"backend": "100% (16/16 API tests). Data quality checks found the city issues above.", "frontend": "100% of requested flows (6/6). 2 minor UI bugs."},
+  "seed_data_creation": "None. Only read-only API calls and read-only Mongo analysis queries. No records were created or modified, and fix_cities.py was not run.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use env EXPO_PUBLIC_BACKEND_URL and pytest -n 0. To select a map point on web, take the visible iframe's content_frame, call frame.evaluate('map.setView([40.872508,14.333861],18)'), then click .leaflet-marker-icon. Both tab iframes are mounted, so pick the visible or last one for Open Fiber. Use the province-vs-city check (PFS city equal to another province's capital) to verify the city fix.",
+  "rca_of_issue": "City errors: the backup PFS import took the city from a column that holds a nearby or other big city ('Bari' for Naples PFS). fix_cities.py only re-derives a city when it is empty or contains a digit or underscore, so these wrong names were kept. Its nearest-comune reference also includes FiberCop CNO, whose city field is the TIM area (e.g. Torino for Aosta). Mitigation: validate city against province, use only CRO (or ISTAT comuni polygons) as the reference, and rerun on PFS and CNO."
+}

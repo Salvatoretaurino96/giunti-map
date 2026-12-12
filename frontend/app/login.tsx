@@ -30,7 +30,7 @@ export default function Login() {
   };
 
   return (
-    <AuthShell title="ACCEDI AL CAMPO" subtitle="Armadi, schemi di giunzione e registro interventi Open Fiber · FiberCop">
+    <AuthShell>
       <Field label="Email" testID="login-email-input" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="nome@azienda.it" />
       <Field label="Password" testID="login-password-input" value={password} onChangeText={setPassword} secureTextEntry placeholder="••••••••" onSubmitEditing={submit} returnKeyType="go" />
       {err ? (

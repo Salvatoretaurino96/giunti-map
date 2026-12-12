@@ -34,7 +34,7 @@ export default function Register() {
   };
 
   return (
-    <AuthShell title="NUOVO GIUNTISTA" subtitle="Crea il tuo account e condividi i dati degli armadi con la squadra">
+    <AuthShell>
       <Field label="Nome e cognome" testID="register-name-input" value={name} onChangeText={setName} placeholder="Mario Rossi" />
       <Field label="Ditta (opzionale)" testID="register-company-input" value={company} onChangeText={setCompany} placeholder="Cogepapp" />
       <Field label="Email" testID="register-email-input" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="nome@azienda.it" />

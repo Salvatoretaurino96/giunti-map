@@ -152,7 +152,8 @@ export type Intervention = {
 };
 
 export const CABINET_TYPES: CabinetType[] = ["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO", "POP", "PCN"];
-export const OPERATORS: Operator[] = ["Open Fiber", "FiberCop", "Non indicato"];
+// every point belongs to one network: FiberCop and Open Fiber have separate maps
+export const OPERATORS: Operator[] = ["FiberCop", "Open Fiber"];
 export const STATUSES: { key: CabStatus; label: string }[] = [
   { key: "attivo", label: "Attivo" },
   { key: "in_lavorazione", label: "In lavorazione" },
