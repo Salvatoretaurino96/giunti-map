@@ -44,9 +44,6 @@ export default function Login() {
           Nuovo giuntista? <Text style={{ color: colors.brandPrimary, fontFamily: fonts.semibold }}>Crea un account</Text>
         </Text>
       </Pressable>
-      <Text testID="demo-hint" style={{ color: colors.muted, fontFamily: fonts.regular, fontSize: 12, textAlign: "center" }}>
-        Demo: demo@cogepapp.it · Demo1234!
-      </Text>
     </AuthShell>
   );
 }

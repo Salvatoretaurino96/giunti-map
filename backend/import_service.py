@@ -34,7 +34,7 @@ SYNONYMS: Dict[str, List[str]] = {
 }
 
 TYPE_RULES = [("MUFFOLA", ["MUFFOLA", "GIUNTO", "MUF", "SPLICE", "CLOSURE"]), ("ROE", ["ROE"]), ("PFP", ["PFP"]),
-              ("PFS", ["PFS", "CNO", "PD"]), ("PTE", ["PTE"]), ("ARMADIO", ["ARMADIO", "ARM", "CABINET", "CENTRALE", "POP"])]
+              ("CRO", ["CRO"]), ("CNO", ["CNO"]), ("PFS", ["PFS", "PD"]), ("PTE", ["PTE"]), ("ARMADIO", ["ARMADIO", "ARM", "CABINET", "CENTRALE", "POP"])]
 STATUS_RULES = [("in_lavorazione", ["LAVOR", "CANTIER", "COSTRU"]), ("guasto", ["GUAST", "FAULT", "KO"]),
                 ("pianificato", ["PIANIF", "PROGET", "PLAN"]), ("attivo", ["ATTIV", "OK", "ESERCIZ", "ACTIVE"])]
 

@@ -1,7 +1,7 @@
-"""One-off import of the Fiber Tools backup (authorized internal use).
+"""One-off import of the backup PFS.
 
-Usage: python scripts/import_fibertools.py /path/backup.json <admin_email>
-- posizioni -> cabinets (type PFS, Fonte: Fiber Tools); existing codes are updated, photos/splices kept
+Usage: python scripts/import_backup_pfs.py /path/backup.json <admin_email>
+- posizioni -> cabinets (type PFS); existing codes are updated, photos/splices kept
 - ribattiture -> ribattiture folders linked by PFS code (upsert by pfs_code + splitter)
 """
 import json
@@ -119,15 +119,15 @@ def main(path: str, admin_email: str):
                 inferred += 1
         prov, reg = PROV.get(sigla, ("", "Senza regione"))
         by_region[reg] += 1
-        notes = "\n".join(x for x in [note, "Fonte: Fiber Tools"] if x)
+        notes = "\n".join(x for x in [note] if x)
         ops.append(UpdateOne(
             {"code": code},
             {"$set": {"code": code, "type": "PFS", "lat": round(lat, 7), "lng": round(lng, 7), "ring": ring,
-                      "region": reg, "province": f"{prov} ({sigla})" if prov else "", "source": "Fiber Tools",
+                      "region": reg, "province": f"{prov} ({sigla})" if prov else "", "source": "",
                       "address": f"Provincia di {prov} ({sigla})" if prov else "Posizione GPS", "notes": notes[:1000], "updated_at": now},
              "$setOnInsert": {"id": str(uuid.uuid4()), "operator": "Non indicato", "status": "attivo", "city": "",
                               "fiber_count": 0, "tubes": 0, "cable_in": "", "cable_out": "", "access_notes": "",
-                              "photos": [], "splices": [], "created_by": admin["id"], "created_by_name": "Import Fiber Tools", "created_at": now}},
+                              "photos": [], "splices": [], "created_by": admin["id"], "created_by_name": "Import", "created_at": now}},
             upsert=True))
     inserted = updated = 0
     for i in range(0, len(ops), 2000):
@@ -156,15 +156,15 @@ def main(path: str, admin_email: str):
                 continue
             splitter = f"Splitter {sk}"
             doc = {"pfs_code": code, "splitter": splitter, "ottici": ott,
-                   "notes": "\n".join(x for x in [str(sp.get("note") or "").strip(), "Fonte: Fiber Tools · Permuta = PTE"] if x),
-                   "updated_by_name": "Fiber Tools (import)", "updated_at": now}
+                   "notes": "\n".join(x for x in [str(sp.get("note") or "").strip(), "Permuta = PTE"] if x),
+                   "updated_by_name": "Import", "updated_at": now}
             ex = db.ribattiture.find_one({"pfs_code": code, "splitter": splitter})
             if ex:
                 db.ribattiture.update_one({"_id": ex["_id"]}, {"$set": doc})
                 r_upd += 1
             else:
                 db.ribattiture.insert_one({**doc, "id": str(uuid.uuid4()), "created_by": admin["id"],
-                                           "created_by_name": "Fiber Tools (import)", "created_at": now})
+                                           "created_by_name": "Import", "created_at": now})
                 r_ins += 1
     linked = sum(1 for c in rib if db.cabinets.count_documents({"code": str(c).strip().upper()}, limit=1))
 

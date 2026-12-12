@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the 3 fixes from iteration 6. All pass. (1) Rapportino web PDF: report-pdf-button adds a hidden iframe whose srcdoc contains 'RAPPORTINO DI LAVORO', the client and work text and the ribattiture section, and the page stays error-free. Its images are the COGEPA logo PNG and the selected GPS photo JPEG, both loaded (naturalWidth>0). iframe.contentWindow.print was called once (stubbed) and the top-level window.print 0 times. The button is enabled again afterwards. (2) Reverse geocode: Nominatim still fails from the cluster (log: 'Expecting value'), but the fallback returns 'Contrada 2314 1, Agrigento' about 33 m from AGRIITA005S. Foto GPS on web with granted geolocation fills foto-gps-address-input with the same address within 0.5 s. (3) POST /api/photos/gps with lat=200, lat=-91, lng=181 or lng=-500 returns 422. Backend pytest: 8/8 pass.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/geocode/reverse", "issue": "Nominatim is still failing from this cluster (non-JSON response). The fallback hides this. Fallback results are not cached, so each call hits Nominatim again (10 s timeout worst case)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter7_geocode_gps_validation.py", "/app/test_reports/pytest/pytest_iter7.xml"],
+  "action_items": [
+    "OPTIONAL: Check Crea PDF on a real iPhone Safari. Older iOS Safari versions are known to print the parent page when iframe.contentWindow.print() is called. This can't be verified in headless Chromium.",
+    "OPTIONAL: Cache the fallback geocode address, or cache Nominatim failures briefly, to avoid repeated slow calls."
+  ],
+  "critical_code_review_comments": [
+    "rapportino.tsx printHtmlWeb: if the iframe onload never fires, the promise never resolves and busy stays 'pdf' forever. Consider a timeout. Each tap appends a new iframe, removed after 60 s, which is acceptable.",
+    "Address fallback uses the nearest point of any type (e.g. a CRO 33 m away), while the preselected chip is the nearest PFS (136 m away). The address can describe a different point than the selected one. Minor."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter7_geocode_gps_validation.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (2/2 flows)"},
+  "seed_data_creation": "Created 1 GPS photo on NA_08/03W14 via API for the PDF test. Removed it by exact path from cabinet.photos and db.files, and restored updated_at to its original value. No photo was saved from Foto GPS UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use env EXPO_PUBLIC_BACKEND_URL and pytest -n 0. To test the web PDF, hook Element.prototype.appendChild via add_init_script and stub the iframe's contentWindow.print. No cabinet has photos by default. NA_08/03W14 has ribattiture.",
+  "rca_of_issue": ""
+}

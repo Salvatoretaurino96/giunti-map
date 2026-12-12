@@ -19,6 +19,7 @@ const TOOLS: { n: string; title: string; sub: string; icon: IconName; route: str
   { n: "08", title: "Schema di giunzione", sub: "Più cavi N− / N+ · PDF", icon: "transit-connection-variant", route: "/tools/schema" },
   { n: "09", title: "Budget ottico", sub: "Attenuazione, potenza RX e margine", icon: "calculator-variant", route: "/tools/budget" },
   { n: "10", title: "Proponi posizione", sub: "Nuovi punti o correzioni con GPS e foto", icon: "map-marker-plus", route: "/tools/proponi" },
+  { n: "11", title: "Rapportino lavoro", sub: "PDF per il committente · WhatsApp", icon: "file-document-outline", route: "/tools/rapportino" },
 ];
 
 export default function ToolsHub() {

@@ -219,7 +219,7 @@ async def admin_user(user: dict = Depends(current_user)) -> dict:
 
 
 # ---------------- Models ----------------
-CabinetType = Literal["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"]
+CabinetType = Literal["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO"]
 Operator = Literal["Open Fiber", "FiberCop", "Non indicato"]
 Status = Literal["attivo", "in_lavorazione", "guasto", "pianificato"]
 
@@ -429,6 +429,15 @@ async def reverse_geocode(lat: float = Query(ge=-90, le=90), lng: float = Query(
         address = await run_in_threadpool(call)
     except Exception as exc:
         logger.warning("reverse geocode failed: %s", exc)
+        address = ""
+    if not address:
+        # fallback: address of the nearest known network point within ~200 m
+        for p in await nearest_points(lat, lng, None, 5):
+            a = (p.get("address") or "").strip()
+            if p.get("distance_m", 1e9) <= 200 and a and "non indicato" not in a.lower():
+                full = await db.cabinets.find_one({"id": p["id"]}, {"_id": 0, "address": 1, "city": 1})
+                city = (full or {}).get("city") or ""
+                return {"address": ", ".join(x for x in [a, city if city.lower() not in a.lower() else ""] if x)}
         return {"address": ""}
     if address:
         await db.geocode_cache.update_one({"key": key}, {"$set": {"key": key, "address": address}}, upsert=True)
@@ -436,7 +445,7 @@ async def reverse_geocode(lat: float = Query(ge=-90, le=90), lng: float = Query(
 
 
 @api.post("/photos/gps")
-async def gps_photo(file: UploadFile = File(...), lat: float = Form(...), lng: float = Form(...), address: str = Form(""),
+async def gps_photo(file: UploadFile = File(...), lat: Optional[float] = Form(None, ge=-90, le=90), lng: Optional[float] = Form(None, ge=-180, le=180), address: str = Form(""),
                     taken_at: str = Form(...), cabinet_id: str = Form(""), user: dict = Depends(current_user)):
     ctype = file.content_type or "image/jpeg"
     if ctype not in ALLOWED_IMG:
@@ -448,7 +457,7 @@ async def gps_photo(file: UploadFile = File(...), lat: float = Form(...), lng: f
     if cabinet_id and not cab:
         raise HTTPException(404, "Punto non trovato")
     first = (f"{cab['type']} {cab['code']}" + (f" - Anello {cab['ring']}" if cab.get("ring") else "")) if cab else "Nessun punto associato"
-    lines = [first, (address or "Indirizzo non disponibile")[:120], f"Lat {lat:.6f}   Lng {lng:.6f}", taken_at[:40], f"Tecnico: {user['name']}"]
+    lines = [first, (address or "Indirizzo non disponibile")[:120], (f"Lat {lat:.6f}   Lng {lng:.6f}" if lat is not None and lng is not None else "Coordinate GPS non disponibili"), taken_at[:40], f"Tecnico: {user['name']}"]
     try:
         stamped = await run_in_threadpool(photo_stamp.stamp, data, lines)
     except Exception as exc:
@@ -760,6 +769,43 @@ async def delete_scheme(sid: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ---------------- Rapportino (PDF built client-side) ----------------
+class ReportPhotosIn(BaseModel):
+    paths: List[str] = Field(default_factory=list, max_length=12)
+
+
+@api.get("/reports/logo")
+async def report_logo(user: dict = Depends(current_user)):
+    import base64
+    return {"data_uri": "data:image/png;base64," + base64.b64encode((ROOT_DIR / "assets" / "cogepa-logo.png").read_bytes()).decode()}
+
+
+@api.post("/reports/photos")
+async def report_photos(body: ReportPhotosIn, user: dict = Depends(current_user)):
+    """Return photos as small JPEG data URIs so the report HTML can embed them on every platform."""
+    import base64
+    import io as _io
+    from PIL import Image as _Image, ImageOps as _ImageOps
+
+    def shrink(data: bytes) -> str:
+        im = _ImageOps.exif_transpose(_Image.open(_io.BytesIO(data))).convert("RGB")
+        im.thumbnail((1100, 1100))
+        buf = _io.BytesIO()
+        im.save(buf, "JPEG", quality=78)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+    out = []
+    for path in body.paths:
+        if not await db.files.find_one({"path": path}, {"_id": 1}):
+            continue
+        try:
+            data, _ = await run_in_threadpool(get_object, path)
+            out.append({"path": path, "data_uri": await run_in_threadpool(shrink, data)})
+        except Exception as exc:
+            logger.warning("report photo %s failed: %s", path, exc)
+    return out
+
+
 # ---------------- Admin: user approvals ----------------
 @api.get("/admin/users")
 async def admin_list_users(status: Literal["pending", "approved", "rejected"] = "pending", user: dict = Depends(admin_user)):
@@ -1004,7 +1050,7 @@ def clean_mapping(m: dict, ncols: int) -> dict:
 
 def clean_defaults(d: dict) -> dict:
     out = {}
-    if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO"):
+    if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO"):
         out["type"] = d["type"]
     if d.get("operator") in ("Open Fiber", "FiberCop", "Non indicato"):
         out["operator"] = d["operator"]

@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the Foto GPS fix, the removal of demo credentials, the Rapportino, the removal of Fiber Tools references and the FiberCop CRO/CNO import. Backend: 15/15 pytest pass. GPS photo saves with no coords (stamp says 'Coordinate GPS non disponibili', db lat/lng null), with manual coords and no cabinet, bad lat gives 422, unknown cabinet gives 404. /reports/logo returns the PNG data_uri and needs auth. /reports/photos returns JPEG data URIs only for existing files, and more than 12 paths gives 422. No 'fiber tools' left in the cabinets, ribattiture, schemes or interventions collections, checked with a direct Mongo regex. NA_01 created_by_name is 'Import'. AGRIITA005S is CRO/FiberCop/Sicilia, 07100I/301 is CNO, and the DB holds 57,391 CRO and 41,534 CNO. Frontend (390x844): the Foto GPS tap opens the file chooser at once (expect_file_chooser passes, no spinner). With geolocation denied, the foto-gps-no-gps box shows the message at once. With geolocation granted, the coordinates and nearest-PFS chips fill in and the save lands in the cabinet. With geolocation hanging, the locating box shows with the save button disabled and times out to no-gps after about 12.5s. Retry and 'Continua senza GPS' work, bad manual coords show a toast, and manual coords work ('40,8518' accepted) and save. Login and register screens show no demo text. Rapportino opens from tool-rapportino and from cabinet-report-button: search/pick, client/work fields, color code chips, photo toggle (1/12 to 0/12), and WhatsApp opens a wa.me link with the summary. CRITICAL BUG: on web, report-pdf-button does NOT print the HTML report. expo-print's web printAsync ignores `html` and just calls window.print(), so the app screen gets printed. No 'FONTE' badge in cabinet detail, none in /tools/anelli. CRO/CNO filters in Armadi and the Profile legend work with no page errors. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/geocode/reverse", "issue": "Nominatim returns non-JSON from this cluster (log: 'reverse geocode failed: Expecting value: line 2 column 1'), so on web the address is always empty in Foto GPS. Likely rate-limited or blocked. Add a proper User-Agent with contact email, or a fallback provider."},
+      {"endpoint": "POST /api/photos/gps", "issue": "lat/lng are not range-validated (e.g. lat=500 is accepted). Add ge/le bounds, and require both coords or neither."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Rapportino Crea PDF (web)", "issue": "Print.printAsync({html}) on web maps to ExponentPrint.web print() => window.print() and ignores html (node_modules/expo-print/build/ExponentPrint.web.js). Verified: window.print is called with the app DOM, and 'RAPPORTINO DI LAVORO' is not in the document. On iPhone Safari users print the form screen instead of the report. Fix: on web, write the HTML into a hidden iframe (srcdoc), wait for onload and images, then call iframe.contentWindow.print(). A Blob URL in a new tab won't work on iOS because the open happens after an await. Reference: /app/frontend/app/tools/rapportino.tsx:83", "testID": "report-pdf-button", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Foto GPS", "issues": ["After 'Usa queste coordinate' the no-GPS box disappears, so manual coords can't be edited again without retaking (minor)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter6_gps_report_import.py", "/app/test_reports/pytest/pytest_iter6.xml"],
+  "action_items": [
+    "HIGH: Fix web PDF in rapportino.tsx. expo-print printAsync ignores html on web. Render reportHtml into a hidden iframe and call contentWindow.print() after the images load.",
+    "MINOR: Reverse geocode (Nominatim) is failing with non-JSON responses, so the address stays empty. Improve the User-Agent/contact or add a fallback, and surface it in the logs.",
+    "MINOR: Validate lat/lng ranges in POST /api/photos/gps."
+  ],
+  "critical_code_review_comments": [
+    "foto-gps.tsx startWeb launches the picker synchronously, which is correct for iOS Safari. withTimeout plus the skip promise correctly prevent an endless spinner.",
+    "report.ts: if a scheme's cables_in[from_cable] is missing, the heading shows 'undefined fo'. Guard src?.capacity.",
+    "foto-gps.tsx web download puts the JWT in the URL query (?token=), which can leak through history and logs. Consider short-lived signed URLs.",
+    "server.py is 1162 lines. Consider splitting it into routers."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter6_gps_report_import.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "~94% (all flows pass except the web PDF content)"},
+  "seed_data_creation": "Created 2 GPS photos via pytest and 3 via the UI (one attached to NA_01/01E11). All were removed by exact path from db.files and cabinet.photos. Side effect: NA_01/01E11 updated_at was bumped by the photo push.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use env EXPO_PUBLIC_BACKEND_URL. Run pytest with -n 0, because pytest.ini enables xdist and module state isn't shared. Headless Chromium denies geolocation by default. To simulate a hang, override navigator.geolocation.getCurrentPosition via add_init_script. To check the web PDF, stub window.print and check whether the report HTML is in the printed document.",
+  "rca_of_issue": "Web PDF: expo-print's web implementation has print(){window.print()} and printToFileAsync(){window.print()}. The options.html is never used on web, so the report HTML is never rendered."
+}

@@ -48,3 +48,11 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - Donation button in Profile ("Sostieni l'app con una donazione" -> paypal.me/SalvatoreTaurino901)
 - New-user approval: register -> status pending (403 on data), /pending screen; admins approve/reject in Profile -> Richieste iscrizione. Owner admin: salvatoretaurino1603@blu.it (auto admin on register).
 - Proponi posizione (/tools/proponi): new points or corrections with GPS, photos (max 6), notes; admin review /admin/proposals with map + photos; approve creates/updates cabinet atomically.
+
+## Iteration 6-7 (Dec 2026)
+- Foto GPS: web picker opens synchronously; GPS timeout 12s, skip button, no-GPS message, retry, manual coords; save without coords.
+- Demo credentials removed from login screen.
+- Rapportino lavoro PDF (/tools/rapportino): COGEPA header, intervention data, photos, scheme with network color code, ribattiture, signatures; native share sheet (WhatsApp), web print via hidden iframe + wa.me summary.
+- All "Fiber Tools" references removed from data (source, notes, created_by_name) and scripts (renamed import_backup_pfs.py).
+- FiberCop CRO/CNO import (scripts/import_fibercop_cro_cno.py): 98,925 imported (57,391 CRO, 41,534 CNO), 15 discarded. New types CRO/CNO.
+- Reverse geocode fallback to nearest known point address.
