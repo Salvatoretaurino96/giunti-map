@@ -56,3 +56,5 @@ Field fiber jointers / technicians working on Open Fiber & FiberCop networks; te
 - All "Fiber Tools" references removed from data (source, notes, created_by_name) and scripts (renamed import_backup_pfs.py).
 - FiberCop CRO/CNO import (scripts/import_fibercop_cro_cno.py): 98,925 imported (57,391 CRO, 41,534 CNO), 15 discarded. New types CRO/CNO.
 - Reverse geocode fallback to nearest known point address.
+
+## Iteration 8: Open Fiber POP/PCN import (scripts/import_openfiber_pop.py): 6,214 imported (6,111 POP, 103 PCN), 3 duplicates discarded. New types POP/PCN.

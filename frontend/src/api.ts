@@ -89,7 +89,7 @@ export type Proposal = {
 };
 
 export const DONATION_URL = "https://www.paypal.me/SalvatoreTaurino901";
-export type CabinetType = "ROE" | "PFP" | "PFS" | "MUFFOLA" | "PTE" | "ARMADIO" | "CRO" | "CNO";
+export type CabinetType = "ROE" | "PFP" | "PFS" | "MUFFOLA" | "PTE" | "ARMADIO" | "CRO" | "CNO" | "POP" | "PCN";
 export type Operator = "Open Fiber" | "FiberCop" | "Non indicato";
 export type CabStatus = "attivo" | "in_lavorazione" | "guasto" | "pianificato";
 
@@ -151,7 +151,7 @@ export type Intervention = {
   date: string;
 };
 
-export const CABINET_TYPES: CabinetType[] = ["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO"];
+export const CABINET_TYPES: CabinetType[] = ["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO", "POP", "PCN"];
 export const OPERATORS: Operator[] = ["Open Fiber", "FiberCop", "Non indicato"];
 export const STATUSES: { key: CabStatus; label: string }[] = [
   { key: "attivo", label: "Attivo" },
@@ -177,6 +177,8 @@ export const TYPE_LABEL: Record<CabinetType, string> = {
   ARMADIO: "Armadio stradale",
   CRO: "Centro Ripartilinea Ottico (FiberCop)",
   CNO: "Centro Nodale Ottico (FiberCop)",
+  POP: "POP Open Fiber",
+  PCN: "PCN Open Fiber",
 };
 
 // Marker/type colors: kept identical regardless of theme (map legend semantics).
@@ -189,6 +191,8 @@ export const TYPE_COLOR: Record<CabinetType, string> = {
   ARMADIO: "#F5F5F5",
   CRO: "#FF7043",
   CNO: "#5C6BC0",
+  POP: "#26A69A",
+  PCN: "#AB47BC",
 };
 
 export function statusLabel(s: CabStatus) {

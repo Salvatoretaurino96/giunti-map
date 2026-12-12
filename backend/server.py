@@ -219,7 +219,7 @@ async def admin_user(user: dict = Depends(current_user)) -> dict:
 
 
 # ---------------- Models ----------------
-CabinetType = Literal["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO"]
+CabinetType = Literal["ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO", "POP", "PCN"]
 Operator = Literal["Open Fiber", "FiberCop", "Non indicato"]
 Status = Literal["attivo", "in_lavorazione", "guasto", "pianificato"]
 
@@ -1050,7 +1050,7 @@ def clean_mapping(m: dict, ncols: int) -> dict:
 
 def clean_defaults(d: dict) -> dict:
     out = {}
-    if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO"):
+    if d.get("type") in ("ROE", "PFP", "PFS", "MUFFOLA", "PTE", "ARMADIO", "CRO", "CNO", "POP", "PCN"):
         out["type"] = d["type"]
     if d.get("operator") in ("Open Fiber", "FiberCop", "Non indicato"):
         out["operator"] = d["operator"]
